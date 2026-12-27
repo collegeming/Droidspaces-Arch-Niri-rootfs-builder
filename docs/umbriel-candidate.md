@@ -1,0 +1,41 @@
+# Umbriel/umbrielfx 候选 rootfs（XRING-O3）
+
+本候选用于验证 Umbriel 能否在 MiPad9PM（M367FC / Mali-G2-Ultra-NX）容器中运行。它不替换默认发布的 `Arch-Niri`，也不改变现有设备容器。
+
+## 当前可构建内容
+
+- 桌面 slug：`Umbriel`（内部 `umbriel`）；仅 `Arch`，显示后端沿用 `anland-wayland` 作为设备能力标记。
+- 外层宿主：暂装已验证的 `niri-anland`；Umbriel 自身目前没有 Anland 输出后端，不能直接替代 `niri-anland` 作为外层合成器。
+- Umbriel 运行时：发行版 `umbriel 1.1.0`（内置 `umbrielfx`）、`wlroots0.20`、`xdg-desktop-portal-umbriel`、`strace`，与 Arch-Niri 相同的 XRING-O3 Mali 栈、Noctalia、PipeWire、fcitx5 等基础包。
+- 候选会话配置：`/etc/droidspaces-desktop.conf` 为 `DESKTOP=umbriel, DISPLAY_BACKEND=anland-wayland`；候选 workflow 默认 `desktop_autostart=false`，先通过调试命令启动，避免未适配的渲染路径在开机时循环失败。
+
+## 触发构建
+
+工作流：`build-umbriel-rootfs.yml`（`workflow_dispatch`）。在归属仓库的默认分支需包含该文件。
+
+```sh
+gh workflow run build-umbriel-rootfs.yml \
+  -R collegeming/Droidspaces-Arch-Niri-rootfs-builder \
+  --ref feat/umbriel-rootfs \
+  -f image_version=umbriel-20261227 \
+  -f custom_username=colle \
+  -f desktop_autostart=false \
+  -f enable_fcitx5=true \
+  -f publish_release=true \
+  -f release_tag=umbriel-rootfs-candidates
+```
+
+工作流在 `ubuntu-24.04-arm` 上以 `Arch.Dockerfile` 原生构建；Mali 栈固定为 `2026.11.12-v1` 及其发布摘要，输出 `Arch-Umbriel-Droidspaces-rootfs-aarch64-<version>.tar.xz`，校验 `xz -t` 与 SHA-256 后上传 artifact，并可发布 `umbriel-rootfs-candidates` prerelease。构建不触碰 `Arch-Niri` 的发布资产，也不在设备上执行导入。
+
+已验证的构建运行：[52062218012](https://github.com/collegeming/Droidspaces-Arch-Niri-rootfs-builder/actions/runs/52062218012)，产出归档 1,027,686,568 字节，SHA-256 `1b752a0c4885501e781dd7992b6f5573b926ecd38cce23e3e69846e4e5a68b9c`。
+
+## P0 nested 调试结论
+
+本轮在独立 `Arch-Umbriel` 容器（从 r108 归档加装同版本发行版包）实测：
+
+1. 默认 `WLR_BACKENDS=wayland` 在只有 `/dev/dri/card0` 的环境找不到 render node，渲染器初始化失败。
+2. `WLR_RENDERER_FORCE_SOFTWARE=1` 可创建 zink 到 MaliBridge 的 GLES 3.2 渲染器并编译 FX shader，但 allocator 需要 `/dev/udmabuf`，本机不存在。
+3. 用临时 LD_PRELOAD 探测 shim 让 `drmGetNodeTypeFromFd` 把 card0 视为 render 节点（类型 2），配合 `WLR_RENDERER_ALLOW_SOFTWARE=1` 与发行版 Mesa zink + MaliBridge format ICD，可创建 `zink Vulkan 1.4(Mali-G2-Ultra-NX MC16)` 渲染器并运行 nested Wayland 会话。
+4. `umbriel outputs` 报告 `WL-1` enabled/focused；`umbriel windows` 看到 kitty 窗口；`mbctl` 同时看到外层 niri/Noctalia、umbriel 与 kitty 客户端；真实设备截图已保存工作区证据。
+
+这证明 Mali 路径上具备运行 Umbriel 的基础渲染能力，但仍是调试原型：shim 未合入上游源码，尚无原生 Anland 后端、直接 DRM 输出、完整 TOML 配置迁移与整会话替换。正式切换前需将兼容处理做成可审查补丁，实装 Anland producer 输出/输入/fence/剪贴板/音频，并重新做 20–30 轮或 30 分钟以上验收。原始日志与截图见工作区 `DroidSpaces/.references/evidence/20261227-umbriel-impl/`。
