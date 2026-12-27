@@ -1,0 +1,44 @@
+diff --git a/src/output/format_sequence.cpp b/src/output/format_sequence.cpp
+index 37b260d..1748512 100644
+--- a/src/output/format_sequence.cpp
++++ b/src/output/format_sequence.cpp
+@@ -4,6 +4,7 @@
+ #include "output/hdr_format.h"
+ #include "output/sdr_format.h"
+ 
++#include <array>
+ #include <drm_fourcc.h>
+ #include <format>
+ #include <span>
+@@ -115,15 +116,23 @@ namespace umbriel {
+       // Test SDR8 too, so a rejected swapchain reaches capability fallbacks
+       // instead of becoming a retryable scene-build failure.
+       const auto trySdr8Formats = [&] -> bool {
++        static constexpr std::array kCandidates{
++            DRM_FORMAT_XRGB8888,
++            DRM_FORMAT_ABGR8888,
++            DRM_FORMAT_ARGB8888,
++            DRM_FORMAT_XBGR8888,
++        };
+         for (const bool vrr : vrrPasses(params.tryVrrOn)) {
+-          if (!ops.stageSdr(DRM_FORMAT_XRGB8888, vrr) || !ops.test()) {
+-            continue;
+-          }
+-          if (commitStaged(FormatTier::Sdr8, DRM_FORMAT_XRGB8888, vrr)) {
+-            return true;
+-          }
+-          if (result.retry) {
+-            return false;
++          for (const uint32_t fmt : kCandidates) {
++            if (!ops.stageSdr(fmt, vrr) || !ops.test()) {
++              continue;
++            }
++            if (commitStaged(FormatTier::Sdr8, fmt, vrr)) {
++              return true;
++            }
++            if (result.retry) {
++              return false;
++            }
+           }
+         }
+         return false;
