@@ -171,6 +171,8 @@ jobs:
           grep -q ' wlr_swapchain_create_external$' symbols.txt
           meson install -C build-wlroots 2>&1 | tee install-wlroots.log
           test -f wlroots-prefix/include/wlroots-0.20/wlr/backend/anland.h
+          export PKG_CONFIG_PATH="$PWD/wlroots-prefix/lib/pkgconfig:$PWD/anland-prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+          export LD_LIBRARY_PATH="$PWD/wlroots-prefix/lib:$PWD/anland-prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           {
             echo '== pkg-config wlroots-0.20 =='
             pkg-config --modversion --cflags --libs wlroots-0.20
@@ -187,8 +189,6 @@ jobs:
           echo '::endgroup::'
 
           echo '::group::Configure Umbriel v1.1.0'
-          export PKG_CONFIG_PATH="$PWD/wlroots-prefix/lib/pkgconfig:$PKG_CONFIG_PATH"
-          export LD_LIBRARY_PATH="$PWD/wlroots-prefix/lib:$LD_LIBRARY_PATH"
           meson setup build-umbriel umbriel \
             --prefix="$PWD/umbriel-prefix" \
             --buildtype=release \
