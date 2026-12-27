@@ -9,6 +9,8 @@
 | `0003-wlroots-meson-anland-backend.patch` | 把 `backend/anland` 纳入 wlroots 构建 | wlroots 0.20.3 |
 | `anland-wlroots/` | 后端源码（`backend/{anland,output,buffer}.c` + `internal.h`）与公共头 `include/wlr/backend/anland.h` | 与 0003 配合 |
 | `0004-backend-manager-native-anland.patch` | Umbriel 通过 `UMBRIEL_ANLAND_SOCKET` 显式创建 Anland 后端；Meson 用 `cpp.has_header('wlr/backend/anland.h')` 探测并传入 `-DUMBRIEL_HAS_ANLAND_BACKEND`，公共头以 `extern "C"` 包含 | Umbriel v1.1.0 (`612abd99`) |
+| `0005-egl-allow-forced-device-index.patch` | 诊断用：允许 `UMBRIEL_EGL_DEVICE_INDEX` 强制选择 `eglQueryDevicesEXT()` 返回的 EGL device，绕过 kopper 在 `drm_fd` 匹配失败后落入 GBM 路径的段错误；未设置时行为不变 | Umbriel v1.1.0 (`612abd99`) |
+| `tools/egl-device-probe.c` | 只读探针：列出 EGL device 数量、DRM/software 属性与 `/dev/dri/card0` 节点；CI 编译到 artifact 供设备侧验证 | 无 |
 
 工作流在 `ubuntu-24.04-arm` 上的 Arch Linux ARM64 容器内构建：Anland 5.24
 `libdisplay_producer` → 打 0001–0003 并复制后端源码 → 以 Umbriel 要求的特性

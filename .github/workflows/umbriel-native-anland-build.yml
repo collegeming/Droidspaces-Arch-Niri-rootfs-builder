@@ -138,9 +138,20 @@ jobs:
           git apply --check "$PATCH"
           git apply --stat "$PATCH" | tee ../umbriel-apply.log
           git apply "$PATCH"
+          PATCH="/workspace/patches/umbriel-native/0005-egl-allow-forced-device-index.patch"
+          git apply --check "$PATCH"
+          git apply --stat "$PATCH" | tee -a ../umbriel-apply.log
+          git apply "$PATCH"
           grep -n "UMBRIEL_ANLAND_SOCKET\|UMBRIEL_HAS_ANLAND_BACKEND" \
             src/server/backend_manager.cpp meson.build | tee -a ../umbriel-apply.log
           cd /workspace/_src
+          echo '::endgroup::'
+
+          echo '::group::Compile EGL device probe'
+          gcc -O2 -Wall -Wextra -o egl-device-probe \
+            /workspace/patches/umbriel-native/tools/egl-device-probe.c \
+            -lEGL -ldrm 2>&1 | tee build-egl-device-probe.log
+          test -x egl-device-probe
           echo '::endgroup::'
 
           export PKG_CONFIG_PATH="$PWD/anland-prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
@@ -247,7 +258,10 @@ jobs:
             _src/umbriel-anland-define.txt
             _src/umbriel-anland-string.txt
             _src/umbriel-version.txt
+            _src/egl-device-probe
+            _src/build-egl-device-probe.log
             _src/build-wlroots/libwlroots-0.20.so
+            _src/anland-prefix/lib/libdisplay_producer.so
             _src/build-wlroots.log
             _src/meson-setup.log
             _src/install-wlroots.log

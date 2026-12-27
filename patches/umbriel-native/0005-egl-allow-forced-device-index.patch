@@ -1,0 +1,36 @@
+--- a/umbrielfx/render/egl.c
++++ b/umbrielfx/render/egl.c
+@@ -506,7 +506,22 @@
+   }
+ 
+   EGLDeviceEXT egl_device = NULL;
+-  for (int i = 0; i < nb_devices; i++) {
++  const char* forced_index_str = getenv("UMBRIEL_EGL_DEVICE_INDEX");
++  if (forced_index_str != NULL && forced_index_str[0] != '\0') {
++    char* end = NULL;
++    long forced_index = strtol(forced_index_str, &end, 10);
++    if (end != forced_index_str && *end == '\0'
++        && forced_index >= 0 && forced_index < nb_devices) {
++      egl_device = devices[forced_index];
++      wlr_log(WLR_INFO, "Using EGL device index %ld from UMBRIEL_EGL_DEVICE_INDEX",
++          forced_index);
++    } else {
++      wlr_log(WLR_ERROR,
++          "Invalid UMBRIEL_EGL_DEVICE_INDEX '%s' (EGL devices: %d)",
++          forced_index_str, nb_devices);
++    }
++  }
++  for (int i = 0; egl_device == NULL && i < nb_devices; i++) {
+     const char* device_exts_str = egl->procs.eglQueryDeviceStringEXT(devices[i], EGL_EXTENSIONS);
+     if (device_exts_str == NULL) {
+       wlr_log(WLR_ERROR, "eglQueryDeviceStringEXT(EGL_EXTENSIONS) failed");
+@@ -523,6 +538,9 @@
+     }
+ 
+     bool is_software = check_egl_ext(device_exts_str, "EGL_MESA_device_software");
++    wlr_log(WLR_DEBUG, "EGL device %d: drm=%s software=%s", i,
++        egl_device_name != NULL ? egl_device_name : "<none>",
++        is_software ? "yes" : "no");
+ 
+     bool found;
+     if (selected_drm_device != NULL) {
