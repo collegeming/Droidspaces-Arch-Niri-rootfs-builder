@@ -1,25 +1,74 @@
-# Umbriel 候选 rootfs 与原 niri 偏好的对应关系
+# Umbriel 偏好迁移（niri → Umbriel 1.1.0 TOML）
 
-审计对象：`scripts/preferences/apply-preferences.sh`（`PREFERENCES_VERSION=2026.11.10`）与 `build-umbriel-rootfs.yml`。结论：**此前没有应用。** 首次接入 Umbriel 时 workflow 固定 `APPLY_PREFERENCES: "false"`，因此新构的 Umbriel 归档没有跑偏好脚本；设备上早期 `Arch-Umbriel` 是从 r108 基础镜像展开的，看到的 GTK/kitty/Noctalia 配置是 r108 的遗留，不能代表新归档已经应用。提交 `9c141c2` 起重开，并保护 Umbriel 不走 niri KDL 改写。
+本文说明 builder 如何把原 niri 偏好落到 Umbriel 1.1.0 的 TOML，以及哪些项明确没有等价迁移。
+自动应用由 `scripts/preferences/apply-preferences.sh` 的 `step_umbriel` 完成，只在 `/etc/droidspaces-desktop.conf` 为 `DESKTOP=umbriel` 时运行。
 
-## 已可应用的通用步骤
+## 生效方式
 
-在 `build-umbriel-rootfs.yml` 中 `apply_preferences` 输入默认 `true`，`APPLY_PREFERENCES` 传入构建。`desktop_present()` 已把任何非 `none` 的 `DESKTOP` 视为存在，以下步骤对 Umbriel 正常执行：`pacman_mirrors`、`archlinuxcn`、`packages`、`maple_font`、`rime_ice`、`locale`、`environment`、`fontconfig`、`gtk_settings`、`nvim`、`kitty`、`fish`、`fcitx5`、`nemo`、`noctalia`、`user_dirs`、`skel`、`services`。其中 `step_noctalia` 写入 `~/.config/noctalia/config.toml`、`~/.local/state/noctalia/settings.toml` 并安装 Mali GPU 监控插件；`step_fcitx5` 仍负责中文输入法配置、`fcitx5-dbus` 包装器与用户服务。`step_environment` 的 GTK/fcitx 环境变量与 `TMPDIR=/tmp` 同样适用。
+| 层 | 文件 | 来源与规则 |
+| --- | --- | --- |
+| 受管片段 | `/usr/local/share/droidspaces/umbriel-preferences.toml` | 来自 `scripts/preferences/assets/umbriel/preferences.toml`；每次应用按模板重写，内容相同不落盘。 |
+| 用户覆盖 | `~/.config/umbriel/preferences.toml`（`/etc/skel` 同款） | 仅在文件不存在时生成注释模板；已有内容一律保留，不覆盖用户自定义。 |
+| 主配置 | `/usr/local/share/droidspaces/umbriel-p1.toml` | P1 自动会话的 `umbriel -c` 配置；内含 `[include.optional]` 引用上面两份文件。 |
 
-## 不自动适用、需要 Umbriel TOML 改写的专属项
+加载链：`umbriel-p0-session` → `umbriel-nested` → `umbriel -c /usr/local/share/droidspaces/umbriel-p1.toml`。
+`umbriel-nested.sh` 的 `UMBRIEL_P0_CONFIG` 覆盖机制不变，默认仍是 P1 配置。
 
-`apply-preferences.sh` 的 `step_niri_ime_autostart` 与 `step_niri_extra` 都写 `~/.config/niri/config.kdl`（以及 `/etc/skel` 与 niri 默认配置）。在 Umbriel 候选里这是外层 Anland 传输的配置。若不跳过，它们会重新给外层加 Noctalia 自启动、追加 niri 键位/窗规，破坏 P1 全屏 nested 的结构。因此 `desktop_is_umbriel` 为真时这两步明确 `skip`，不再触碰。
+`umbriel-p1.toml` 末尾新增：
 
-尚未等价的 niri 专属偏好（Umbriel 1.1.0 是另一套 TOML 动作模型，不能把 KDL 行直接翻译）：
+```toml
+[include.optional]
+files = [
+  "/usr/local/share/droidspaces/umbriel-preferences.toml",
+  "~/.config/umbriel/preferences.toml",
+]
+```
 
-| niri 原偏好 | Umbriel 现状 |
+Umbriel 1.1.0 的 include 语义（`docs_user_configuration.md`）：include 先于包含文件应用，包含文件最后应用；required 缺失报错，`[include.optional]` 缺失静默忽略。于是：
+
+- 受管片段先于用户覆盖合并，用户覆盖可改 `corner_radius`、输入等偏好；
+- P1 主配置最后应用，`[general] autostart = ["/usr/local/bin/umbriel-nested-shell"]`、`[environment]` 的 llvmpipe 三变量、`[appearance.blur] radius = 3` 不会被用户片段覆盖；
+- 偏好片段缺失（例如 `APPLY_PREFERENCES=false` 构建）时 optional include 被忽略，P1 仍按自带默认启动。
+
+`step_umbriel` 在 `umbriel` 可执行且非 `PREFERENCES_ROOT` 模式的构建环境里会运行 `umbriel config validate -c /usr/local/share/droidspaces/umbriel-p1.toml` 校验最终组合配置；校验失败时回滚受管片段并记警告，以可选 include 缺失的方式保住 P1 的安全默认。`PREFERENCES_VERSION` 同步升到 `2026.12.27`，避免旧 manifest 跳过新步骤。
+
+## 已映射
+
+均使用 v1.1.0 文档与 `examples/config.toml` 确认存在的键。
+
+| 原 niri 偏好 | Umbriel TOML（受管片段） | 说明 |
+| --- | --- | --- |
+| `input.keyboard.xkb.layout "us"` | `[input.keyboard] layout = "us"` | 等价。 |
+| `input.keyboard.numlock` | `[input.keyboard] numlock_toggle = true` | 只设置首个键盘的初始 NumLock 状态。 |
+| `input.touchpad.tap` | `[input.touchpad] tap = true` | 等价。 |
+| `input.touchpad.natural-scroll` | `[input.touchpad] natural_scroll = true` | 等价。 |
+| `layout.gaps 8` | `[layout] gap = 8` | 等价（8 也是默认值）。 |
+| 全局圆角 12 | `[appearance] corner_radius = 12` | `clip-to-geometry` 无需单独键。 |
+| 全局焦点环宽 2、活动色 `#8caaee99`、非活动 `transparent` | `[appearance] border_width = 2`；`[colors.border] focused = "#8caaee99"`、`unfocused = "#00000000"` | 近似：Umbriel 的 border 与原 niri 焦点环不是同一套渲染。 |
+| layout shadow `on`、`softness 28`、`offset 0,0` | `[appearance.shadow] enabled = true`、`softness = 28`、`offset_x = 0`、`offset_y = 0` | 仅映射这三项，见未迁移。 |
+| kitty 终端模糊 | `[[window_rule]] match.app_id = '^kitty$'`、`blur = true` | 原 `window-rule background-effect blur`。 |
+| Noctalia 浮窗 | `[[window_rule]] match.app_id = '^(noctalia|dev[.]noctalia[.]Noctalia)$'`、`default_floating = true` | 同时覆盖简短 app_id 与上游示例的 `dev.noctalia.Noctalia`。 |
+| Noctalia 层模糊（bar、notification、dock、panel、attached-panel、osd、desktop-widget） | 两条 `[[layer_rule]]` | 取自上游 `examples/config.toml`：`blur = true`、`blur_ignore_alpha = 0.4`、`blur_popups = true`；面板/通知/停靠/OSD 额外 `blur_optimized = false`。 |
+| P1 全局模糊 | `[appearance.blur] radius = 3`、`enabled = true` | 主配置与片段同值，保持 P1 现状。 |
+
+## 未迁移（明确不等价）
+
+| 原 niri 偏好 | 现状与原因 |
 | --- | --- |
-| `niri_extra` 的透明背景、焦点环、阴影、圆角12、终端模糊、层规则、Noctalia 浮动 | 无自动生成；当前只保留 P1 TOML 的全局 `[appearance.blur] radius=3`。Umbriel 的 window_rule/layer_rule 需专门 TOML 模板，未完成等价映射。 |
-| `niri_inject_binds` 的额外快捷键与 niri 内置键位 | 未迁移。Umbriel 默认键盘表不同；`Mod`→`Alt`(nested) 与 niri 的 Super 语义不能照搬。原 138 条键位需人工筛选到 Umbriel action 模型。 |
-| `niri_ime_autostart` 给 niri 的 `spawn-at-startup fcitx5-dbus` | 不写 niri KDL。P1 的 `umbriel-p1.toml` autostart 当前只有 `umbriel-nested-shell`；`fcitx5-dbus` 主要靠用户 systemd 服务（`step_fcitx5` 已装）。是否由 `umbriel` 的 `[general] autostart` 再覆盖需真机实测。 |
-| `xwayland-satellite` 包装与 niri 输出规则 | Umbriel 自带 `[general] xwayland=true` 的 Xwayland，无需 satellite。 |
-| `install-material-you-theme.sh` 的 niri 配色 include 与 post-hook `niri msg action load-config-file` | 建镜像时仍会装模板池，但 niri 写法不适用；Umbriel 主题联动未迁移。 |
+| `niri_inject_binds` 的额外快捷键与 niri 内置键位（原 138 条） | **未迁移**。Umbriel `keybinds` 是另一套 action 模型，且定义 `[keybinds]` 会整体替换内置键位表；不把 KDL 行自动翻译，继续使用 Umbriel 内置键位。需要时人工按 Umbriel action 逐条重写。 |
+| 输出 `scale 2`（`OUTPUT_SCALE=2`） | **未写入 TOML**。`[output.<name>] scale` 只按连接器名或显示器身份精确匹配，无通配；nested 会话实测输出名为 `WL-1`，原生 Anland 下 Umbriel 的连接器名尚未实测（niri 侧为 `anland-0`）。硬编码任一名字都可能匹配不到而破坏输出启用，故留给运行时按 `umbriel outputs` 配置。`OUTPUT_SCALE` 构建参数仍只作用于 niri 配置。 |
+| `background-color "transparent"` | 未映射；Umbriel 无对应键。 |
+| `window-rule draw-border-with-background false` | 未映射；Umbriel 无对应键。 |
+| shadow `spread 6`、`draw-behind-window false`、活动/非活动双色（`#b6c7e795` / `#00000045`） | 未映射；Umbriel 只有 `enabled/softness/offset_x/offset_y` 与单一 `colors.shadow`。 |
+| 焦点环的完整语义（仅活动显示、宽度 2 等） | 仅近似为 `border_width` + `colors.border`；不等价。 |
+| `layer-rule noctalia-wallpaper place-within-backdrop true` | 未映射；Umbriel 无此键。 |
+| `debug honor-xdg-activation-with-invalid-serial` | 未映射；Umbriel 的激活规则不同，不改写其默认。 |
+| `spawn-at-startup fcitx5-dbus` 写入 niri KDL | Umbriel 下跳过 KDL 改写；P1 `autostart` 仍只有 `umbriel-nested-shell`，fcitx5 由 `step_fcitx5` 安装的用户服务提供，真实会话中是否可用仍待真机验证。 |
+| `xwayland-satellite` 包装与 niri 输出规则 | 不迁移；Umbriel 自带 `general.xwayland=true` 的 Xwayland。 |
+| `install-material-you-theme.sh` 的 niri 配色 include 与 `niri msg action load-config-file` | 未迁移；仍只服务 niri，Umbriel 主题联动另行处理。 |
 
-## 下次候选构建
+## 验证状态
 
-用新的唯一 `image_version`（如 `umbriel-preferences-20261227-r1`）触发 `build-umbriel-rootfs.yml`。默认 `apply_preferences=true`；若传 `false` 则复现旧的“无通用偏好”状态。构建后看 `/var/lib/droidspaces-preferences/manifest.env` 的 `PREFERENCES_STATUS=applied`（允许 `niri_ime_autostart`、`niri_extra` 记在 skipped，不作为失败），并抽验 `~/.config/gtk-3.0/gtk.css`、`~/.config/kitty/kitty.conf`、`~/.config/fcitx5/config`、`~/.config/noctalia/config.toml`。现有候选 `Arch-Umbriel` 是 r108 展开的，不是从这次新 workflow 归档导入；后续重建归档前不要把“设备现在有偏好文件”当作新归档已应用。
+- 本地：`bash -n`、`sh -n` 通过；三个 TOML 文件经 Python `tomllib` 解析通过；受管片段 25 个键全部在 v1.1.0 文档键白名单内；按文档语义模拟 include 合并，验证了 P1 的 `autostart` 与 `[environment]` CPU fallback 不被用户层覆盖；mock root 下 `step_umbriel` 的 dry-run、真实写入、重跑保留用户覆盖、niri 跳过均有日志（见 `DroidSpaces/.references/evidence/20261227-umbriel-impl/prefs-toml-verify/`）。
+- 设备：本轮按主 agent 指示未再触碰设备。新生成的 TOML 片段与 P1 组合**尚未**经设备 `/usr/bin/umbriel config validate` 实测；修改前对设备现有 P1 配置的只读校验结果为 `valid: true`。上线前应在候选构建或设备 `/tmp` 对候选文件补做一次 `umbriel config validate -c <候选 P1 配置>`。
+- 本地合并模拟与键白名单不是 Umbriel 校验器；以 `umbriel config validate` 为准。

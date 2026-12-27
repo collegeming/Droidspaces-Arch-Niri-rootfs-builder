@@ -16,3 +16,13 @@ MESA_LOADER_DRIVER_OVERRIDE = "llvmpipe"
 
 [appearance.blur]
 radius = 3
+
+# 可选偏好层：受管片段（step_umbriel 从 scripts/preferences/assets/umbriel 安装）
+# 与用户覆盖 ~/.config/umbriel/preferences.toml。二者都缺失时静默忽略，P1 仍按
+# 本文件启动。Umbriel 先应用 include、最后应用主配置，因此上面的 autostart 与
+# [environment] CPU fallback 始终保持优先。
+[include.optional]
+files = [
+  "/usr/local/share/droidspaces/umbriel-preferences.toml",
+  "~/.config/umbriel/preferences.toml",
+]

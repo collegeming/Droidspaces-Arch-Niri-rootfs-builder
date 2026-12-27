@@ -24,7 +24,7 @@
 set -eu
 umask 022
 
-PREFERENCES_VERSION=2026.11.10
+PREFERENCES_VERSION=2026.12.27
 
 PROFILE=${PREFERENCES_PROFILE:-arch-niri-noctalia}
 FONT_SIZE=${PREFERENCES_FONT_SIZE:-12.0}
@@ -3068,6 +3068,87 @@ step_niri_extra() {
     return 0
 }
 
+# 12c) Umbriel：受管 TOML 偏好片段（外观、输入、窗口/层规则）。
+# 只在 DESKTOP=umbriel 时运行；niri 配置（KDL）一律不碰。
+# 受管片段写到 /usr/local/share/droidspaces/umbriel-preferences.toml，由
+# umbriel-p1.toml 的 [include.optional] 加载。用户自己的
+# ~/.config/umbriel/preferences.toml 只在缺失时生成注释模板，已有内容保留。
+# 文件缺失时 optional include 被忽略，P1 的自启动与 CPU fallback 不受影响。
+step_umbriel() {
+    if ! desktop_is_umbriel; then
+        skip_step "仅 DESKTOP=umbriel 使用 Umbriel TOML 偏好"
+        return 2
+    fi
+    if [ -z "$USER_HOME" ]; then
+        skip_step "未找到普通用户"
+        return 2
+    fi
+    if ! have_bin umbriel; then
+        skip_step "未安装 Umbriel"
+        return 2
+    fi
+
+    um_managed=/usr/local/share/droidspaces/umbriel-preferences.toml
+    um_p1=/usr/local/share/droidspaces/umbriel-p1.toml
+    # 受管片段的回滚基线：仅当它已存在时保留旧内容；校验失败或回滚时使用。
+    um_snap=
+    if [ "$DRY_RUN" != true ] && path_exists "$um_managed"; then
+        if rollback_snapshot "$ROOT$um_managed"; then
+            um_snap=$rb_path
+        fi
+    fi
+    install_asset "$um_managed" umbriel/preferences.toml 0644
+    um_rc=$?
+    if [ "$um_rc" -ne 0 ]; then
+        if [ -n "$um_snap" ]; then drop_tmp "$um_snap"; fi
+        return $um_rc
+    fi
+
+    # 用户覆盖片段：已存在则保留，不覆盖用户自定义。
+    um_user=$USER_HOME/.config/umbriel/preferences.toml
+    if path_exists "$um_user"; then
+        log "unchanged: $um_user（保留用户自定义）"
+    else
+        install_asset "$um_user" umbriel/user-preferences.toml 0644 || {
+            if [ -n "$um_snap" ]; then drop_tmp "$um_snap"; fi
+            return 1
+        }
+    fi
+    # 新用户同样拿到同一份注释模板；已存在则保留。
+    if is_dir /etc/skel && ! path_exists /etc/skel/.config/umbriel/preferences.toml; then
+        install_asset /etc/skel/.config/umbriel/preferences.toml umbriel/user-preferences.toml 0644 || {
+            if [ -n "$um_snap" ]; then drop_tmp "$um_snap"; fi
+            return 1
+        }
+    fi
+
+    # 构建环境里可以直接运行 umbriel 时，校验最终组合配置（P1 主配置 + 片段）。
+    # 校验失败就回滚受管片段（可选 include 缺失时 P1 仍能按自带默认启动），
+    # 避免写出会让 P1 会话加载失败、退回默认配置的 TOML。
+    if [ "$DRY_RUN" != true ] && [ -z "$ROOT" ] && have_bin umbriel && path_exists "$um_p1"; then
+        if grep -q 'umbriel-preferences.toml' "$ROOT$um_p1" 2>/dev/null; then
+            if um_out=$(umbriel config validate -c "$um_p1" 2>&1); then
+                log "validated: $um_p1（umbriel config validate）"
+            else
+                if [ -n "$um_snap" ]; then
+                    restore_snapshot "$um_snap" "$ROOT$um_managed" "$um_managed" || warn "回滚失败：$um_managed"
+                else
+                    rm -f "$ROOT$um_managed" 2>/dev/null || true
+                fi
+                warn "Umbriel 偏好片段校验失败，已回滚：$(printf '%s' "$um_out" | tr '\n' ' ' | cut -c1-300)"
+                if [ -n "$um_snap" ]; then drop_tmp "$um_snap"; fi
+                um_snap=
+                fail_step "umbriel config validate 失败：$um_p1"
+                return 1
+            fi
+        else
+            warn "$um_p1 未包含 umbriel-preferences.toml；受管片段不会被 P1 会话加载"
+        fi
+    fi
+    if [ -n "$um_snap" ]; then drop_tmp "$um_snap"; fi
+    return 0
+}
+
 # 13) 中文用户目录，仅在中文本地化生效时。
 step_user_dirs() {
     if [ -z "$USER_HOME" ]; then
@@ -3316,7 +3397,7 @@ else
     warn "未找到 uid>=1000 的普通用户，用户级步骤将被跳过"
 fi
 
-STEPS="pacman_mirrors archlinuxcn packages maple_font rime_ice locale environment fontconfig gtk_settings nvim kitty fish fcitx5 nemo noctalia niri_ime_autostart niri_extra user_dirs skel services"
+STEPS="pacman_mirrors archlinuxcn packages maple_font rime_ice locale environment fontconfig gtk_settings nvim kitty fish fcitx5 nemo noctalia niri_ime_autostart niri_extra umbriel user_dirs skel services"
 
 for step in $STEPS; do
     STEP_NAME=$step

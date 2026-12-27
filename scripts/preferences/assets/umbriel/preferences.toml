@@ -1,0 +1,59 @@
+# Droidspaces 受管 Umbriel 偏好片段（Umbriel 1.1.0 TOML）。
+# step_umbriel 每次构建都会按本模板重写此文件；请勿直接编辑。
+# 个人覆盖写到 ~/.config/umbriel/preferences.toml（同一 include 层加载）。
+# 只使用 v1.1.0 文档与 examples/config.toml 已确认的键。
+
+# ---- 外观（对应原 niri niri_apply_extras） ----
+[appearance]
+corner_radius = 12
+border_width = 2
+
+[appearance.shadow]
+enabled = true
+softness = 28
+offset_x = 0
+offset_y = 0
+
+[appearance.blur]
+enabled = true
+radius = 3
+
+[colors.border]
+focused = "#8caaee99"
+unfocused = "#00000000"
+
+# ---- 布局 ----
+[layout]
+gap = 8
+
+# ---- 输入（原 niri config.kdl：xkb layout us、numlock、tap、natural-scroll） ----
+[input.keyboard]
+layout = "us"
+numlock_toggle = true
+
+[input.touchpad]
+tap = true
+natural_scroll = true
+
+# ---- 窗口规则 ----
+# 原 niri：kitty 终端模糊。
+[[window_rule]]
+match.app_id = '^kitty$'
+blur = true
+
+# 原 niri：Noctalia 浮窗。取上游 v1.1.0 示例的 app_id，并兼容简短写法。
+[[window_rule]]
+match.app_id = '^(noctalia|dev[.]noctalia[.]Noctalia)$'
+default_floating = true
+
+# ---- 层规则 ----
+# 取自上游 v1.1.0 examples/config.toml：Noctalia bar/面板/通知/OSD 模糊。
+[[layer_rule]]
+match.namespace = '^noctalia-(bar-[^"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^"]*)$'
+blur = true
+blur_ignore_alpha = 0.4
+blur_popups = true
+
+[[layer_rule]]
+match.namespace = '^noctalia-(notification|dock|panel|attached-panel|osd)$'
+blur_optimized = false

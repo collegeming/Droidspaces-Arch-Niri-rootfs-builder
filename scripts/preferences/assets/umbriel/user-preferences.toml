@@ -1,0 +1,12 @@
+# 个人 Umbriel 偏好覆盖（可选）。
+# 构建器只在文件不存在时生成此模板，已有内容不会被覆盖。
+# 由 /usr/local/share/droidspaces/umbriel-p1.toml 的 [include.optional] 加载。
+# Umbriel 先应用 include、最后应用主配置，因此 P1 主配置里的 autostart 与
+# [environment] CPU fallback 始终优先，本文件无法覆盖它们。
+# 键名以 `umbriel config schema --json` 为准。示例（默认全部注释）：
+#
+# [appearance]
+# corner_radius = 14
+#
+# [input.touchpad]
+# natural_scroll = false
