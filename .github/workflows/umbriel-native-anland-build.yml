@@ -148,7 +148,7 @@ jobs:
           echo '::endgroup::'
 
           echo '::group::Compile EGL device probe'
-          gcc -O2 -Wall -Wextra -o egl-device-probe \
+          gcc -O2 -Wall -Wextra $(pkg-config --cflags libdrm) -o egl-device-probe \
             /workspace/patches/umbriel-native/tools/egl-device-probe.c \
             -lEGL -ldrm 2>&1 | tee build-egl-device-probe.log
           test -x egl-device-probe
