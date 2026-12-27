@@ -65,6 +65,8 @@ jobs:
           set -euo pipefail
           [[ "$(uname -m)" == aarch64 ]] || { echo 'Native aarch64 container required' >&2; exit 1; }
 
+          mkdir -p _src
+
           echo '::group::Install Arch ARM64 build dependencies'
           pacman -Syu --noconfirm
           pacman -S --noconfirm --needed \
@@ -78,13 +80,12 @@ jobs:
             libei tomlplusplus nlohmann-json cairo pango
           pacman -Q wayland wayland-protocols libxkbcommon libinput libdrm \
             libdisplay-info libei seatd xorg-xwayland lcms2 tomlplusplus \
-            nlohmann-json cairo pango jemalloc mesa libglvnd | tee dependency-versions.txt
+            nlohmann-json cairo pango jemalloc mesa libglvnd | tee _src/dependency-versions.txt
           meson --version
           ninja --version
           cmake --version | head -1
           echo '::endgroup::'
 
-          mkdir -p _src
           cd _src
 
           echo '::group::Checkout pinned sources'
