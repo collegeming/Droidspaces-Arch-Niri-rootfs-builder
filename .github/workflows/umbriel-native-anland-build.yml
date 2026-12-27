@@ -149,6 +149,7 @@ jobs:
           meson setup build-wlroots wlroots \
             --prefix="$PWD/wlroots-prefix" \
             -Dauto_features=disabled \
+            -Dwerror=false \
             -Dexamples=false \
             -Dbackends=drm,libinput,x11 \
             -Drenderers=gles2 \
