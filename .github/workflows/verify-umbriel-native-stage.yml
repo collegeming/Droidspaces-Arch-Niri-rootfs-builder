@@ -53,6 +53,14 @@ jobs:
             -e EXPECTED_SHA256 ogarcia/archlinux:latest bash -s <<'UMBRIEL_STAGE_VERIFY'
           set -euo pipefail
           [[ "$(uname -m)" == aarch64 ]] || { echo 'Native aarch64 container required' >&2; exit 1; }
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed \
+            wayland wayland-protocols libdrm libxkbcommon pixman \
+            libffi expat libxml2 pipewire \
+            libinput seatd systemd-libs hwdata libdisplay-info libliftoff \
+            xorg-xwayland mesa libglvnd lcms2 jemalloc \
+            libxcb xcb-util xcb-util-wm xcb-util-renderutil xcb-util-errors \
+            libei tomlplusplus nlohmann-json cairo pango
           archive=$(find _native_artifact -maxdepth 2 -name 'umbriel-native-stage-*.tar.gz' | head -1)
           test -n "$archive"
           echo "archive=$archive size=$(wc -c < "$archive")"
