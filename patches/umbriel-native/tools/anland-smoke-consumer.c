@@ -53,6 +53,12 @@ int main(int argc, char **argv) {
 		disconnect(ctx);
 		return 6;
 	}
+	if (select_dmabuf(ctx, 0) != 0) {
+		fprintf(stderr, "consumer: select_dmabuf failed\n");
+		close(fb);
+		disconnect(ctx);
+		return 7;
+	}
 	printf("consumer: deposited memfd framebuffer 1280x800\n");
 	fflush(stdout);
 	printf("consumer: screen 1280x800 fmt=1 refresh=60\n");
