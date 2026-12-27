@@ -237,6 +237,22 @@ jobs:
           test -s umbriel-anland-string.txt
           "$BIN" --version | tee umbriel-version.txt
           grep -q 'umbriel 1\.1\.0' umbriel-version.txt
+          echo '::group::Smoke test missing Anland socket'
+          mkdir -p smoke-runtime
+          chmod 700 smoke-runtime
+          set +e
+          timeout 15 env UMBRIEL_ANLAND_SOCKET="$PWD/smoke-missing.sock" \
+            XDG_RUNTIME_DIR="$PWD/smoke-runtime" WLR_LOG=info \
+            "$BIN" -c /workspace/patches/umbriel-native/stage/etc/umbriel-smoke.toml \
+            > smoke-anland-missing.log 2>&1
+          smoke_rc=$?
+          set -e
+          cat smoke-anland-missing.log
+          echo "smoke_rc=$smoke_rc"
+          test "$smoke_rc" -ne 0
+          test "$smoke_rc" -lt 128
+          grep -q "failed to create the native Anland backend" smoke-anland-missing.log
+          echo '::endgroup::'
           meson install -C build-umbriel 2>&1 | tee install-umbriel.log
           test -x umbriel-prefix/bin/umbriel
           test -f umbriel-prefix/share/umbriel/config.toml
@@ -258,6 +274,7 @@ jobs:
           install -m 0755 patches/umbriel-native/stage/tools/native-stage-run.sh "$STAGE/tools/native-stage-run.sh"
           install -m 0755 patches/umbriel-native/stage/tools/native-stage-probe.sh "$STAGE/tools/native-stage-probe.sh"
           install -m 0644 patches/umbriel-native/stage/etc/umbriel-native-test.toml "$STAGE/etc/umbriel-native-test.toml"
+          install -m 0644 patches/umbriel-native/stage/etc/umbriel-smoke.toml "$STAGE/etc/umbriel-smoke.toml"
           bash -n "$STAGE/tools/native-stage-run.sh"
           bash -n "$STAGE/tools/native-stage-probe.sh"
           (
@@ -266,7 +283,7 @@ jobs:
               bin/umbriel bin/egl-device-probe \
               lib/libwlroots-0.20.so lib/libdisplay_producer.so \
               tools/native-stage-run.sh tools/native-stage-probe.sh \
-              etc/umbriel-native-test.toml > SHA256SUMS
+              etc/umbriel-native-test.toml etc/umbriel-smoke.toml > SHA256SUMS
           )
           tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
             -czf "_src/umbriel-native-stage-${GITHUB_RUN_ID}.tar.gz" \
@@ -298,6 +315,7 @@ jobs:
             _src/umbriel-anland-define.txt
             _src/umbriel-anland-string.txt
             _src/umbriel-version.txt
+            _src/smoke-anland-missing.log
             _src/egl-device-probe
             _src/build-egl-device-probe.log
             _src/build-wlroots/libwlroots-0.20.so

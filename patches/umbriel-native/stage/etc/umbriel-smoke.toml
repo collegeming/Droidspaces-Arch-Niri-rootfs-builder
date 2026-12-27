@@ -1,0 +1,5 @@
+# Minimal config for build-time smoke tests. No autostart, no Xwayland.
+[general]
+show_cheatsheet = false
+autostart = []
+xwayland = false
