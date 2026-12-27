@@ -1,0 +1,104 @@
+---
+# Manual verification of the experimental Anland staging installer.
+#
+# Downloads the artifact of an existing umbriel-native-anland-build run, installs
+# it into a throwaway root with scripts/umbriel/install-native-stage.sh, then
+# checks the installed files and the missing-daemon failure path. It does not
+# build or publish a rootfs and does not touch any device.
+name: verify-umbriel-native-stage (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      native_run_id:
+        description: native CI run that produced umbriel-native-anland-full-<id>
+        required: true
+        type: string
+      expected_sha256:
+        description: optional expected SHA-256 of the staging tar.gz
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify-installer:
+    name: Verify staging installer (Arch ARM64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - name: Checkout builder
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download native CI artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: umbriel-native-anland-full-${{ inputs.native_run_id }}
+          run-id: ${{ inputs.native_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: _native_artifact
+
+      - name: Install and smoke-test stage in Arch ARM64 container
+        env:
+          EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
+        run: |
+          set -euo pipefail
+          docker run --rm -i --platform linux/arm64 \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            -e EXPECTED_SHA256 ogarcia/archlinux:latest bash -s <<'UMBRIEL_STAGE_VERIFY'
+          set -euo pipefail
+          [[ "$(uname -m)" == aarch64 ]] || { echo 'Native aarch64 container required' >&2; exit 1; }
+          archive=$(find _native_artifact -maxdepth 2 -name 'umbriel-native-stage-*.tar.gz' | head -1)
+          test -n "$archive"
+          echo "archive=$archive size=$(wc -c < "$archive")"
+          sha256sum "$archive"
+          if [ -n "$EXPECTED_SHA256" ]; then
+            echo "$EXPECTED_SHA256  $archive" | sha256sum -c -
+          fi
+          bash -n scripts/umbriel/install-native-stage.sh
+          root=/workspace/_verify_root
+          rm -rf "$root"
+          UMBRIEL_NATIVE_STAGE_SHA256="$EXPECTED_SHA256" \
+            bash scripts/umbriel/install-native-stage.sh "$archive" --root "$root"
+          stage="$root/opt/umbriel-native/current"
+          test -x "$stage/bin/umbriel"
+          test -x "$root/usr/local/bin/umbriel-native-session"
+          test "$(readlink "$root/opt/umbriel-native/current")" != ""
+          bash -n "$root/usr/local/bin/umbriel-native-session"
+          LD_LIBRARY_PATH="$stage/lib" "$stage/bin/umbriel" --version | tee "$root/version.txt"
+          grep -q 'umbriel 1\.1\.0' "$root/version.txt"
+          mkdir -p "$root/run"
+          chmod 700 "$root/run"
+          set +e
+          timeout 15 env UMBRIEL_ANLAND_SOCKET="$root/missing.sock" \
+            XDG_RUNTIME_DIR="$root/run" WLR_LOG=info \
+            LD_LIBRARY_PATH="$stage/lib" \
+            "$stage/bin/umbriel" -c "$stage/etc/umbriel-smoke.toml" \
+            > "$root/smoke.log" 2>&1
+          rc=$?
+          set -e
+          cat "$root/smoke.log"
+          echo "smoke_rc=$rc"
+          test "$rc" -ne 0
+          test "$rc" -lt 128
+          grep -q 'failed to create the native Anland backend' "$root/smoke.log"
+          echo '::group::Installed layout'
+          find "$root/opt/umbriel-native" -maxdepth 3 -type f | sort | sed 's#^/workspace/##'
+          echo '::endgroup::'
+          UMBRIEL_STAGE_VERIFY
+
+      - name: Upload verification logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: umbriel-native-install-verify-${{ github.run_id }}
+          path: |
+            _verify_root/version.txt
+            _verify_root/smoke.log
+          if-no-files-found: warn
+          retention-days: 7
