@@ -311,6 +311,10 @@ struct wlr_backend *wlr_anland_backend_create(struct wl_event_loop *loop,
 	backend->height = info.height;
 	backend->format = anland_hal_format_to_drm(info.format);
 	backend->refresh_mhz = info.refresh_mhz;
+	wlr_log(WLR_INFO,
+		"anland: native output %ux%u refresh_mhz=%u hal_format=%u drm_format=0x%08x",
+		backend->width, backend->height, backend->refresh_mhz,
+		info.format, (unsigned)backend->format);
 
 	const anland_layer_desc_t layer = {
 		.kind = ANLAND_LAYER_NORMAL,

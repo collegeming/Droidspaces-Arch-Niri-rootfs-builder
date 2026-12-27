@@ -119,6 +119,15 @@ jobs:
             --parallel "$(nproc)"
           cmake --install build-display-producer
           test -f anland-prefix/lib/pkgconfig/display-producer.pc
+          cmake --build build-display-producer --target display_daemon display_consumer \
+            --parallel "$(nproc)"
+          test -x build-display-producer/display_daemon
+          find build-display-producer -maxdepth 2 -name 'libdisplay_consumer.so*' -print
+          gcc -O2 -Wall -Wextra -I anland/libdisplay_consumer \
+            -o anland-smoke-consumer \
+            /workspace/patches/umbriel-native/tools/anland-smoke-consumer.c \
+            -L "$PWD/build-display-producer" -ldisplay_consumer \
+            -Wl,-rpath,"$PWD/build-display-producer"
           echo '::endgroup::'
 
           echo '::group::Apply wlroots and Umbriel patches'
@@ -253,6 +262,15 @@ jobs:
           test "$smoke_rc" -lt 128
           grep -q "failed to create the native Anland backend" smoke-anland-missing.log
           echo '::endgroup::'
+          echo '::group::Smoke test native Anland daemon handshake'
+          bash /workspace/patches/umbriel-native/tools/smoke-anland-handshake.sh \
+            "$PWD/build-display-producer/display_daemon" \
+            "$PWD/anland-smoke-consumer" \
+            "$PWD/$BIN" \
+            /workspace/patches/umbriel-native/stage/etc/umbriel-smoke.toml \
+            "$PWD/smoke-runtime" "$PWD/smoke-anland.sock" \
+            2>&1 | tee smoke-anland-handshake.log
+          echo '::endgroup::'
           meson install -C build-umbriel 2>&1 | tee install-umbriel.log
           test -x umbriel-prefix/bin/umbriel
           test -f umbriel-prefix/share/umbriel/config.toml
@@ -316,6 +334,10 @@ jobs:
             _src/umbriel-anland-string.txt
             _src/umbriel-version.txt
             _src/smoke-anland-missing.log
+            _src/smoke-anland-handshake.log
+            _src/smoke-anland-umbriel.log
+            _src/smoke-anland-daemon.log
+            _src/smoke-anland-consumer.log
             _src/egl-device-probe
             _src/build-egl-device-probe.log
             _src/build-wlroots/libwlroots-0.20.so
