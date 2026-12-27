@@ -197,6 +197,49 @@ configure_niri_tray_autostart() {
     done
 }
 
+# P1: niri-anland is only the outer Anland transport. Its Noctalia/status
+# surfaces are removed so the inner Umbriel session owns the visible shell;
+# Umbriel's nested WL-1 client (app-id wlroots) is fullscreened by rule.
+configure_umbriel_outer_config() {
+    local username="$1"
+    local -a targets=(
+        "$rootfs/home/$username/.config/niri/config.kdl"
+        "$rootfs/etc/skel/.config/niri/config.kdl"
+    )
+    local target tmp
+
+    # Seed the verified output block and ensure the files exist.
+    configure_niri_tray_autostart "$username"
+    configure_niri_output_config_all "$username"
+
+    for target in "${targets[@]}"; do
+        [[ -f "$target" ]] || continue
+        tmp="$(mktemp)"
+        awk '
+            /^\/\/ >>> droidspaces: Noctalia shell autostart$/ { skip = 1; next }
+            /^\/\/ >>> droidspaces: Noctalia IP location sync$/ { skip = 1; next }
+            /^\/\/ <<< droidspaces: Noctalia shell autostart$/ { skip = 0; next }
+            /^\/\/ <<< droidspaces: Noctalia IP location sync$/ { skip = 0; next }
+            !skip { print }
+        ' "$target" > "$tmp"
+        cat "$tmp" > "$target"
+        rm -f "$tmp"
+        if ! grep -q 'droidspaces: Umbriel nested fullscreen host' "$target"; then
+            cat >> "$target" <<'EOF'
+
+// >>> droidspaces: Umbriel nested fullscreen host
+window-rule {
+    match app-id="^wlroots$"
+    open-fullscreen true
+    geometry-corner-radius 0
+}
+// <<< droidspaces: Umbriel nested fullscreen host
+EOF
+        fi
+        echo "--> 已配置 Umbriel 外层全屏宿主与内层 Noctalia：$target"
+    done
+}
+
 [[ "$desktop" =~ ^(none|[a-z][a-z0-9-]*)$ ]] || { echo "无效的桌面：$desktop" >&2; exit 1; }
 case "$backend" in x11|anland-wayland) ;; *) echo "无效的显示后端：$backend" >&2; exit 1 ;; esac
 case "$autostart" in true|false) ;; *) echo "无效的桌面自启动值：$autostart" >&2; exit 1 ;; esac
@@ -272,11 +315,13 @@ if [[ "$desktop" == anland-next ]]; then
     configure_anland_next_runtime
 fi
 
-# Umbriel P0 keeps niri-anland as the outer Anland host until the native
-# backend exists, so seed the same verified Noctalia/output setup for it.
-if [[ "$desktop" == niri || "$desktop" == umbriel ]]; then
+# Verified native niri keeps its Noctalia shell in the outer Anland session.
+if [[ "$desktop" == niri ]]; then
     configure_niri_tray_autostart "$username"
     configure_niri_output_config_all "$username"
+fi
+if [[ "$desktop" == umbriel ]]; then
+    configure_umbriel_outer_config "$username"
 fi
 
 if [[ "$desktop" == kde ]]; then

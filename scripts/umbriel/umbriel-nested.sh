@@ -29,4 +29,4 @@ export LD_PRELOAD=/usr/local/libexec/umbriel-p0/libumbriel-card0-render-node.so
 unset LIBGL_KOPPER_DISABLE LIBGL_ALWAYS_SOFTWARE WAYLAND_SOCKET DISPLAY UMBRIEL_SOCKET
 
 exec /usr/bin/stdbuf -oL -eL /usr/bin/umbriel \
-    -c "${UMBRIEL_P0_CONFIG:-/usr/local/share/droidspaces/umbriel-p0.toml}"
+    -c "${UMBRIEL_P0_CONFIG:-/usr/local/share/droidspaces/umbriel-p1.toml}"

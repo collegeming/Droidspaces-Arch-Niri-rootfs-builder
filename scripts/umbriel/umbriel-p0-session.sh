@@ -8,6 +8,31 @@ runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 log="$runtime/umbriel-p0.log"
 install -d -m 0700 "$runtime"
 
+# A stopped desktop-session can leave the nested Wayland compositor and its
+# shell reparented to PID 1. Only stop PIDs written by our own launchers after
+# checking the executable name; never pkill by name.
+retire_recorded() {
+    local file="$1" expected="$2" pid=''
+    [[ -r "$file" ]] || return 0
+    IFS= read -r pid < "$file" || true
+    case "$pid" in
+        ''|*[!0-9]*) rm -f "$file"; return 0 ;;
+    esac
+    if [[ -r "/proc/$pid/comm" ]] && [[ "$(<"/proc/$pid/comm")" == "$expected" ]]; then
+        kill "$pid" 2>/dev/null || true
+        for _ in $(seq 1 30); do
+            [[ -d "/proc/$pid" ]] || break
+            sleep 0.1
+        done
+        if [[ -d "/proc/$pid" ]]; then
+            kill -9 "$pid" 2>/dev/null || true
+        fi
+    fi
+    rm -f "$file"
+}
+retire_recorded "$runtime/umbriel-p0-shell.pid" noctalia
+retire_recorded "$runtime/umbriel-p0.pid" umbriel
+
 (
     outer=''
     for _ in $(seq 1 120); do
@@ -35,6 +60,7 @@ install -d -m 0700 "$runtime"
             "$runtime/umbriel-$name.sock" 2>/dev/null || true
     done
     export WAYLAND_DISPLAY="$outer"
+    printf '%s\n' "$BASHPID" > "$runtime/umbriel-p0.pid"
     exec /usr/local/bin/umbriel-nested
 ) >>"$log" 2>&1 &
 

@@ -1,0 +1,9 @@
+# XRING-O3 nested P1 starting configuration for Umbriel 1.1.0.
+# Noctalia runs inside the nested Umbriel session; the outer niri-anland is
+# only the Anland display transport and fullscreens Umbriel's WL-1 surface.
+[general]
+show_cheatsheet = false
+autostart = ["/usr/local/bin/umbriel-nested-shell"]
+
+[appearance.blur]
+radius = 3

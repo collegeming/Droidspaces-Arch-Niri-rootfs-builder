@@ -7,7 +7,7 @@ on:
         description: 候选版本标签（写入归档文件名）
         required: true
         type: string
-        default: umbriel-p0-20261227
+        default: umbriel-p1-20261227
       custom_username:
         description: 桌面用户（uid 1000）
         required: true
@@ -140,9 +140,10 @@ jobs:
           - 工作流运行：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
           - 基础：Arch Linux ARM + Umbriel 1.1.0（发行版 umbrielfx 包）+ wlroots0.20 + xdg-desktop-portal-umbriel
           - Mali：\`${MALI_STACK_VERSION}\`（与 Arch-Niri 同一套离线 bundle）
-          - 外层宿主：保留已验证 niri-anland；启动后在它的 Wayland 会话上自动运行一个 nested Umbriel/umbrielfx（P0 原型）
+          - 外层宿主：保留已验证 niri-anland 作为 Anland 传输；启动后自动运行一个 nested Umbriel/umbrielfx，并由 niri 规则全屏显示其 WL-1 表面
+          - 桌面壳：外层 niri 不启动 Noctalia；Noctalia 作为 nested Umbriel 的 autostart 客户端运行，其顶栏与壁纸由 Umbriel 合成
           - 渲染路径：发行版 Mesa zink → MaliBridge format ICD；仅 nested Umbriel 进程通过私有 LD_PRELOAD shim 接受 card0 作为 render-capable fd，未修改系统 Mesa/DRM 库
-          - 边界：Umbriel 原生 Anland 后端尚未实现，不能替代外层 niri；这是用于调试/验收的候选镜像
+          - 边界：Umbriel 原生 Anland 后端尚未实现，外层 niri-anland 仍是显示传输与回退路径；这是可交互的 nested 全屏候选，不是最终原生替换
           - 用户：\`${CUSTOM_USERNAME}\`，桌面开机自启：\`${{ inputs.desktop_autostart }}\`
           - 归档：\`${ARCHIVE}\`
           - SHA-256：\`${ARCHIVE_SHA256}\`
