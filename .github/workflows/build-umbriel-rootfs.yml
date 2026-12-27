@@ -67,7 +67,11 @@ jobs:
           set -euo pipefail
           test -x scripts/desktops/umbriel.sh
           grep -q 'Umbriel|umbriel' scripts/lib/desktop-config.sh
-          grep -q 'Arch/umbriel' scripts/lib/desktop-config.sh
+          grep -q 'desktop" == umbriel' scripts/lib/desktop-config.sh
+          source scripts/lib/desktop-config.sh
+          test "$(desktop_normalize Umbriel)" = umbriel
+          desktop_target_supported Arch umbriel
+          desktop_backend_supported Arch umbriel anland-wayland
           grep -q 'umbriel:anland-wayland' scripts/start-desktop-session.sh
 
       - name: 构建候选 rootfs（发行版 umbriel + umbrielfx）
