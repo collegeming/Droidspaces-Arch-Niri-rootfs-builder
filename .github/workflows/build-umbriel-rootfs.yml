@@ -65,7 +65,8 @@ jobs:
       - name: 校验 Umbriel 构建入口
         run: |
           set -euo pipefail
-          test -x scripts/desktops/umbriel.sh
+          # 构建脚本随后会 chmod +x；Repository 中保持 0644，先检查文件存在。
+          test -f scripts/desktops/umbriel.sh
           grep -q 'Umbriel|umbriel' scripts/lib/desktop-config.sh
           grep -q 'desktop" == umbriel' scripts/lib/desktop-config.sh
           source scripts/lib/desktop-config.sh
