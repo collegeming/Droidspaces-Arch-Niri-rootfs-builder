@@ -37,7 +37,10 @@ static bool release_native_buffer(struct anland_backend *backend,
 }
 
 void anland_dispatch_scene(struct anland_backend *backend) {
-	bool frame = false, failed_release = false;
+	struct anland_output *output = &backend->output;
+	bool frame = false, failed_release = false, target_ready = false;
+	uint64_t ready_generation = 0;
+	uint32_t ready_count = 0, ready_index = 0;
 	anland_scene_event_t events[32];
 	size_t count;
 	do {
@@ -48,7 +51,6 @@ void anland_dispatch_scene(struct anland_backend *backend) {
 		}
 		for (size_t i = 0; i < count; i++) {
 			anland_scene_event_t *event = &events[i];
-			struct anland_output *output = &backend->output;
 			switch (event->type) {
 			case ANLAND_SCENE_EVENT_PRESENTED:
 			case ANLAND_SCENE_EVENT_COMMIT_DROPPED:
@@ -66,11 +68,10 @@ void anland_dispatch_scene(struct anland_backend *backend) {
 					event->u.released.release_fence_fd);
 				break;
 			case ANLAND_SCENE_EVENT_RENDER_TARGET_READY:
-				if (event->u.target_ready.generation == output->generation &&
-						event->u.target_ready.count == output->buffer_count &&
-						event->u.target_ready.index < output->buffer_count) {
-					frame = true;
-				}
+				target_ready = true;
+				ready_generation = event->u.target_ready.generation;
+				ready_count = event->u.target_ready.count;
+				ready_index = event->u.target_ready.index;
 				break;
 			case ANLAND_SCENE_EVENT_OUTPUT_CHANGED:
 				// Size changes require a new buffer import; handled by
@@ -84,12 +85,24 @@ void anland_dispatch_scene(struct anland_backend *backend) {
 		// A failed release-fence import means the buffer is still in use;
 		// dropping the session is the only safe forward.
 		anland_drop_buffers(backend);
-		backend->session_lost = true;
-		if (backend->reconnect_source != NULL && !backend->destroying) {
-			wl_event_source_timer_update(backend->reconnect_source,
-				ANLAND_RECONNECT_MS);
-		}
+		anland_mark_session_lost(backend);
 		return;
+	}
+	if (target_ready && !backend->session_lost) {
+		if (output->buffer_count == 0 ||
+				output->generation != ready_generation) {
+			anland_drop_buffers(backend);
+			if (!anland_import_buffers(backend)) {
+				anland_drop_buffers(backend);
+				anland_mark_session_lost(backend);
+				return;
+			}
+		}
+		if (ready_generation == output->generation &&
+				ready_count == output->buffer_count &&
+				ready_index < output->buffer_count) {
+			frame = true;
+		}
 	}
 	if (frame && !backend->session_lost) {
 		anland_arm_frame(backend);
@@ -99,12 +112,11 @@ void anland_dispatch_scene(struct anland_backend *backend) {
 int anland_handle_scene(int fd, uint32_t mask, void *data) {
 	(void)fd;
 	struct anland_backend *backend = data;
+	if (backend->destroying || backend->session_lost) {
+		return 0;
+	}
 	if (mask & (WL_EVENT_ERROR | WL_EVENT_HANGUP)) {
-		backend->session_lost = true;
-		if (backend->reconnect_source != NULL) {
-			wl_event_source_timer_update(backend->reconnect_source,
-				ANLAND_RECONNECT_MS);
-		}
+		anland_mark_session_lost(backend);
 		return 0;
 	}
 	anland_dispatch_scene(backend);
@@ -114,22 +126,17 @@ int anland_handle_scene(int fd, uint32_t mask, void *data) {
 int anland_handle_ready(int fd, uint32_t mask, void *data) {
 	(void)fd;
 	struct anland_backend *backend = data;
+	if (backend->destroying || backend->session_lost) {
+		return 0;
+	}
 	if (mask & (WL_EVENT_ERROR | WL_EVENT_HANGUP)) {
-		backend->session_lost = true;
-		if (backend->reconnect_source != NULL) {
-			wl_event_source_timer_update(backend->reconnect_source,
-				ANLAND_RECONNECT_MS);
-		}
+		anland_mark_session_lost(backend);
 		return 0;
 	}
 	int rc = anland_de_backend_pump(backend->de, 0);
 	anland_dispatch_scene(backend);
 	if (!anland_device_is_connected(backend->device)) {
-		backend->session_lost = true;
-		if (backend->reconnect_source != NULL) {
-			wl_event_source_timer_update(backend->reconnect_source,
-				ANLAND_RECONNECT_MS);
-		}
+		anland_mark_session_lost(backend);
 	} else if (rc != 0 && backend->pump_timer != NULL) {
 		wl_event_source_timer_update(backend->pump_timer, 1);
 	}

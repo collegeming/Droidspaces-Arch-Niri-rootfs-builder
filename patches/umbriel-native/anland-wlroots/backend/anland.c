@@ -143,18 +143,21 @@ static int reconnect(void *data) {
 	if (!attach_sources(backend)) {
 		goto unusable;
 	}
-	anland_de_target_t target;
-	if (anland_de_backend_get_writable_target(backend->de, &target) != 0) {
-		goto retry;
-	}
-	if (!anland_import_buffers(backend)) {
-		goto unusable;
-	}
 
 	backend->session_lost = false;
 	request_output_mode(backend);
 	announce_output(backend);
-	anland_arm_frame(backend);
+	// The consumer may not have selected its first target yet. Do not fail
+	// reconnection just because no target is writable now: the ready event
+	// source will pump the scene and import buffers when the first target is
+	// published.
+	int pump_rc = anland_de_backend_pump(backend->de, 0);
+	anland_dispatch_scene(backend);
+	if (!anland_device_is_connected(backend->device)) {
+		anland_mark_session_lost(backend);
+	} else if (pump_rc != 0 && backend->pump_timer != NULL) {
+		wl_event_source_timer_update(backend->pump_timer, 1);
+	}
 	return 0;
 
 unusable:

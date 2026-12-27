@@ -130,6 +130,7 @@ bool anland_import_buffers(struct anland_backend *backend) {
 
 	output->buffer_count = count;
 	output->generation = target.generation;
+	backend->primary_formats_ready = false;
 	ok = true;
 
 out:
