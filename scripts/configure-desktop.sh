@@ -272,7 +272,9 @@ if [[ "$desktop" == anland-next ]]; then
     configure_anland_next_runtime
 fi
 
-if [[ "$desktop" == niri ]]; then
+# Umbriel P0 keeps niri-anland as the outer Anland host until the native
+# backend exists, so seed the same verified Noctalia/output setup for it.
+if [[ "$desktop" == niri || "$desktop" == umbriel ]]; then
     configure_niri_tray_autostart "$username"
     configure_niri_output_config_all "$username"
 fi

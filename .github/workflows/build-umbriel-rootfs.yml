@@ -7,17 +7,17 @@ on:
         description: 候选版本标签（写入归档文件名）
         required: true
         type: string
-        default: umbriel-20261227
+        default: umbriel-p0-20261227
       custom_username:
         description: 桌面用户（uid 1000）
         required: true
         type: string
         default: colle
       desktop_autostart:
-        description: 启用 umbriel desktop-session 开机自启（首轮 nested 验证建议 false）
+        description: 启用外层 niri-anland + 自动 nested Umbriel 的 desktop-session 自启
         required: true
         type: boolean
-        default: false
+        default: true
       enable_fcitx5:
         description: 预装 fcitx5 与中文输入法
         required: true
@@ -74,6 +74,11 @@ jobs:
           desktop_target_supported Arch umbriel
           desktop_backend_supported Arch umbriel anland-wayland
           grep -q 'umbriel:anland-wayland' scripts/start-desktop-session.sh
+          test -f scripts/umbriel/card0-render-node.c
+          test -f scripts/umbriel/umbriel-nested.sh
+          test -f scripts/umbriel/umbriel-p0-session.sh
+          test -f scripts/umbriel/umbriel-p0.toml
+          grep -q 'umbriel-p0-session' scripts/start-desktop-session.sh
 
       - name: 构建候选 rootfs（发行版 umbriel + umbrielfx）
         env:
@@ -138,7 +143,9 @@ jobs:
           - 工作流运行：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
           - 基础：Arch Linux ARM + Umbriel 1.1.0（发行版 umbrielfx 包）+ wlroots0.20 + xdg-desktop-portal-umbriel
           - Mali：\`${MALI_STACK_VERSION}\`（与 Arch-Niri 同一套离线 bundle）
-          - 外层/调试宿主：暂装已验证 niri-anland；Umbriel 原生 Anland 后端尚未实现，首轮用于 nested 渲染器可行性验证
+          - 外层宿主：保留已验证 niri-anland；启动后在它的 Wayland 会话上自动运行一个 nested Umbriel/umbrielfx（P0 原型）
+          - 渲染路径：发行版 Mesa zink → MaliBridge format ICD；仅 nested Umbriel 进程通过私有 LD_PRELOAD shim 接受 card0 作为 render-capable fd，未修改系统 Mesa/DRM 库
+          - 边界：Umbriel 原生 Anland 后端尚未实现，不能替代外层 niri；这是用于调试/验收的候选镜像
           - 用户：\`${CUSTOM_USERNAME}\`，桌面开机自启：\`${{ inputs.desktop_autostart }}\`
           - 归档：\`${ARCHIVE}\`
           - SHA-256：\`${ARCHIVE_SHA256}\`

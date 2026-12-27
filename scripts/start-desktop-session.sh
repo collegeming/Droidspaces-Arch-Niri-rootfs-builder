@@ -39,10 +39,18 @@ case "${DESKTOP:-}:${DISPLAY_BACKEND:-}" in
         fi
         command_line='exec /usr/bin/niri-anland'
         ;;
-    # Umbriel 候选 rootfs：先直接启动发行版包的 umbrielfx 合成器，保留
-    # /etc/environment 中的 XRING-O3 环境供实测；尚未接入原生 Anland 后端。
-    # nested 冒烟由候选容器内单独的调试命令完成，不修改此 systemd 会话。
-    umbriel:anland-wayland) command_line='exec /usr/bin/umbriel' ;;
+    # Umbriel 候选 rootfs：上游尚无 Anland 输出后端。此阶段由已验证的
+    # niri-anland 继续充当外层显示宿主，umbriel-p0-session 在其 Wayland
+    # 会话上启动一个带发行版 Mesa zink→MaliBridge 的 nested umbrielfx。
+    # 仅用于 P0 能力验证；原生后端完成后再改用直接 exec /usr/bin/umbriel。
+    umbriel:anland-wayland)
+        session_gpu_env="${XRING_O3_SESSION_GPU_ENV:-/usr/local/lib/droidspaces/device/xring-o3/session-gpu-env.sh}"
+        if [[ -r "$session_gpu_env" ]]; then
+            # shellcheck source=device/xring-o3/session-gpu-env.sh
+            source "$session_gpu_env"
+        fi
+        command_line='exec /usr/local/bin/umbriel-p0-session'
+        ;;
     hyprland:anland-wayland) command_line='exec /usr/bin/hyprland-anland' ;;
     mango:anland-wayland) command_line='exec /usr/bin/mango-anland' ;;
     denial:anland-wayland) command_line='exec /usr/bin/denial-anland' ;;

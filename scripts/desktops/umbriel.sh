@@ -71,7 +71,7 @@ install_umbriel_arch() {
     # the portal. Install the packaged runtime rather than building a private
     # prefix, so the candidate can be reproduced from pacman metadata alone.
     pacman -S --noconfirm --needed \
-        umbriel wlroots0.20 xdg-desktop-portal-umbriel strace \
+        umbriel wlroots0.20 xdg-desktop-portal-umbriel strace gcc binutils \
         xdg-desktop-portal xdg-desktop-portal-gtk \
         noctalia swaylock wl-clipboard \
         brightnessctl playerctl \
@@ -81,6 +81,16 @@ install_umbriel_arch() {
         xdg-user-dirs glmark2 vkmark \
         gst-plugins-base gst-plugins-good libcanberra sound-theme-freedesktop \
         noto-fonts noto-fonts-cjk noto-fonts-emoji
+
+    # P0 nested bring-up: private shim + launcher installed outside system
+    # libraries. Only the candidate Umbriel process gets LD_PRELOAD.
+    install -d -m 0755 /usr/local/libexec/umbriel-p0 /usr/local/share/droidspaces
+    gcc -O2 -Wall -Wextra -Werror -fPIC -shared \
+        -o /usr/local/libexec/umbriel-p0/libumbriel-card0-render-node.so \
+        /usr/local/libexec/umbriel-p0/card0-render-node.c
+    install -m 0755 /usr/local/libexec/umbriel-p0/umbriel-nested.sh /usr/local/bin/umbriel-nested
+    install -m 0755 /usr/local/libexec/umbriel-p0/umbriel-p0-session.sh /usr/local/bin/umbriel-p0-session
+    install -m 0644 /usr/local/libexec/umbriel-p0/umbriel-p0.toml /usr/local/share/droidspaces/umbriel-p0.toml
 }
 
 install_profile() {

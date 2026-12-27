@@ -6,8 +6,8 @@
 
 - 桌面 slug：`Umbriel`（内部 `umbriel`）；仅 `Arch`，显示后端沿用 `anland-wayland` 作为设备能力标记。
 - 外层宿主：暂装已验证的 `niri-anland`；Umbriel 自身目前没有 Anland 输出后端，不能直接替代 `niri-anland` 作为外层合成器。
-- Umbriel 运行时：发行版 `umbriel 1.1.0`（内置 `umbrielfx`）、`wlroots0.20`、`xdg-desktop-portal-umbriel`、`strace`，与 Arch-Niri 相同的 XRING-O3 Mali 栈、Noctalia、PipeWire、fcitx5 等基础包。
-- 候选会话配置：`/etc/droidspaces-desktop.conf` 为 `DESKTOP=umbriel, DISPLAY_BACKEND=anland-wayland`；候选 workflow 默认 `desktop_autostart=false`，先通过调试命令启动，避免未适配的渲染路径在开机时循环失败。
+- Umbriel 运行时：发行版 `umbriel 1.1.0`（内置 `umbrielfx`）、`wlroots0.20`、`xdg-desktop-portal-umbriel`、`strace`、`gcc/binutils`（仅用于构建镜像时编译私有兼容 shim），与 Arch-Niri 相同的 XRING-O3 Mali 栈、Noctalia、PipeWire、fcitx5 等基础包。
+- 候选会话配置：`/etc/droidspaces-desktop.conf` 为 `DESKTOP=umbriel, DISPLAY_BACKEND=anland-wayland`；候选 workflow 默认 `desktop_autostart=true`。`desktop-session` 启动外层 niri-anland，并由 `umbriel-p0-session` 等到外层 socket 真正可连接后自动启动一个 nested Umbriel。该 P0 不直接替代外层 niri，失败时可回到普通 niri 候选。
 
 ## 触发构建
 
@@ -17,9 +17,9 @@
 gh workflow run build-umbriel-rootfs.yml \
   -R collegeming/Droidspaces-Arch-Niri-rootfs-builder \
   --ref feat/umbriel-rootfs \
-  -f image_version=umbriel-20261227 \
+  -f image_version=umbriel-p0-20261227 \
   -f custom_username=colle \
-  -f desktop_autostart=false \
+  -f desktop_autostart=true \
   -f enable_fcitx5=true \
   -f publish_release=true \
   -f release_tag=umbriel-rootfs-candidates
@@ -37,5 +37,6 @@ gh workflow run build-umbriel-rootfs.yml \
 2. `WLR_RENDERER_FORCE_SOFTWARE=1` 可创建 zink 到 MaliBridge 的 GLES 3.2 渲染器并编译 FX shader，但 allocator 需要 `/dev/udmabuf`，本机不存在。
 3. 用临时 LD_PRELOAD 探测 shim 让 `drmGetNodeTypeFromFd` 把 card0 视为 render 节点（类型 2），配合 `WLR_RENDERER_ALLOW_SOFTWARE=1` 与发行版 Mesa zink + MaliBridge format ICD，可创建 `zink Vulkan 1.4(Mali-G2-Ultra-NX MC16)` 渲染器并运行 nested Wayland 会话。
 4. `umbriel outputs` 报告 `WL-1` enabled/focused；`umbriel windows` 看到 kitty 窗口；`mbctl` 同时看到外层 niri/Noctalia、umbriel 与 kitty 客户端；真实设备截图已保存工作区证据。
+5. 上述调试已收敛到镜像内脚本：`scripts/umbriel/umbriel-nested.sh` 仅给 nested Umbriel 进程设环境与私有 `LD_PRELOAD`，`scripts/umbriel/umbriel-p0-session.sh` 在外层会话中就绪后启动它；shim 源在 `scripts/umbriel/card0-render-node.c`。设备候选容器用 `start-desktop-session` 新脚本与 `DESKTOP=umbriel` 实测服务 active/running、外层 niri 与 nested Umbriel 同存，nested 输出 `wayland-0`、Xwayland `:1`，Mali 渲染器及 FX shader 成功；`umbriel windows` 可列 kitty，`mbctl` 同时计到外层 niri/Noctalia、Umbriel 和 kitty。等待外层 socket 时同时做真实连接探测并清理非外层 stale socket，避免重启时误连旧 inode。
 
 这证明 Mali 路径上具备运行 Umbriel 的基础渲染能力，但仍是调试原型：shim 未合入上游源码，尚无原生 Anland 后端、直接 DRM 输出、完整 TOML 配置迁移与整会话替换。正式切换前需将兼容处理做成可审查补丁，实装 Anland producer 输出/输入/fence/剪贴板/音频，并重新做 20–30 轮或 30 分钟以上验收。原始日志与截图见工作区 `DroidSpaces/.references/evidence/20261227-umbriel-impl/`。

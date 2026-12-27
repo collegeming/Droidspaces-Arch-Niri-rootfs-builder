@@ -1,0 +1,8 @@
+# XRING-O3 nested P0 starting configuration for Umbriel 1.1.0.
+# Keep the upstream default keybindings; suppress the startup cheatsheet so
+# the nested window does not hide the first client.
+[general]
+show_cheatsheet = false
+
+[appearance.blur]
+radius = 3

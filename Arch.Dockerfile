@@ -84,6 +84,7 @@ COPY scripts/start-desktop-session.sh /usr/local/bin/start-desktop-session
 COPY scripts/xwayland-satellite-soft.sh /usr/local/bin/xwayland-satellite-soft
 COPY scripts/noctalia-location-sync.sh /usr/local/bin/noctalia-location-sync
 COPY scripts/desktops/ /usr/local/lib/droidspaces/desktops/
+COPY scripts/umbriel/ /usr/local/libexec/umbriel-p0/
 COPY scripts/etc/niri-default-config.kdl /usr/local/share/droidspaces/niri-default-config.kdl
 COPY scripts/etc/wireplumber/wireplumber.conf.d/Anland-Audio.conf /tmp/Anland-Audio.conf
 RUN if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
