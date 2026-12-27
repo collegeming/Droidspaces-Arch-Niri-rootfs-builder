@@ -1,0 +1,44 @@
+--- a/src/server/backend_manager.cpp
++++ b/src/server/backend_manager.cpp
+@@ -4,6 +4,10 @@
+ #include "server/drm_policy.h"
+ #include "wlr.h"
+ 
++#ifdef UMBRIEL_HAS_ANLAND_BACKEND
++#include <wlr/backend/anland.h>
++#endif
++
+ #include <cstdlib>
+ #include <functional>
+ #include <memory>
+@@ -232,6 +236,22 @@
+ 
+     [[nodiscard]] bool initializeBackend() {
+       const char* configuredBackends = std::getenv("WLR_BACKENDS");
++#ifdef UMBRIEL_HAS_ANLAND_BACKEND
++      // Native Anland output: selected explicitly, never by WLR_BACKENDS
++      // auto-detection. The socket variable doubles as the opt-in switch so
++      // existing DRM/nested configurations are untouched.
++      const char* anlandSocket = std::getenv("UMBRIEL_ANLAND_SOCKET");
++      if (anlandSocket != nullptr && anlandSocket[0] != '\0') {
++        m_anland = true;
++        m_backend = wlr_anland_backend_create(wl_display_get_event_loop(m_display), anlandSocket);
++        if (m_backend == nullptr) {
++          kLog.error("failed to create the native Anland backend at '{}'", anlandSocket);
++          return false;
++        }
++        kLog.info("using native Anland output backend at '{}'", anlandSocket);
++        return true;
++      }
++#endif
+       const DrmBackendEnvironment environment = resolveDrmBackendEnvironment(
+           configuredBackends == nullptr ? std::nullopt : std::optional<std::string_view>(configuredBackends),
+           std::getenv("WAYLAND_DISPLAY") != nullptr, std::getenv("WAYLAND_SOCKET") != nullptr,
+@@ -332,6 +352,7 @@
+     wl_display* m_display = nullptr;
+     Config::Drm m_config;
+     bool m_policyActive = false;
++    bool m_anland = false;
+     wlr_backend* m_backend = nullptr;
+     wlr_session* m_session = nullptr;
+     std::function<void(const wlr_backend*)> m_drmBackendRemoved;

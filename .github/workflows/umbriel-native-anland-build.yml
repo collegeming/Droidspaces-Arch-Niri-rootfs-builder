@@ -1,0 +1,167 @@
+---
+# Manual, offline-release CI for the native Anland output investigation.
+#
+# Scope: compile patched wlroots 0.20.3 + the in-tree Anland output backend on
+# an Ubuntu 24.04 arm64 runner, verify exported symbols, and confirm that the
+# Umbriel v1.1.0 backend_manager patch applies. No release, no publish, no
+# deployment, no device interaction.
+name: umbriel-native-anland-build (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: umbriel-native-anland-build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  WLR_REPO: https://gitlab.freedesktop.org/wlroots/wlroots.git
+  WLR_TAG: "0.20.3"
+  WLR_COMMIT: 4748d7d6088bf598e8f0858f128b9d2c99f3f6e0
+  UMBRIEL_REPO: https://github.com/noctalia-dev/umbriel.git
+  UMBRIEL_TAG: v1.1.0
+  UMBRIEL_COMMIT: 612abd99c7713c36c07567bd1126533b5c75dc48
+  ANLAND_REPO: https://github.com/SuperTurtleDev/anland.git
+  ANLAND_TAG: "5.24"
+  ANLAND_COMMIT: 715e8e08c246d0f1808a39c3d2d27e53d9ea8a30
+
+jobs:
+  build-wlroots-anland:
+    name: Build patched wlroots 0.20.3 + Anland backend (arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - name: Checkout CI definitions
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Show inputs and tool versions
+        run: |
+          set -euo pipefail
+          uname -a
+          cat /etc/os-release | head -3
+          echo "wlroots=$WLR_TAG@$WLR_COMMIT"
+          echo "umbriel=$UMBRIEL_TAG@$UMBRIEL_COMMIT"
+          echo "anland=$ANLAND_TAG@$ANLAND_COMMIT"
+          ls -la patches/umbriel-native
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential ninja-build meson pkg-config cmake git ca-certificates \
+            libwayland-dev libwayland-bin libdrm-dev libxkbcommon-dev libpixman-1-dev \
+            libffi-dev libexpat1-dev libxml2-dev bison flex libxml2-utils \
+            libpipewire-0.3-dev
+          meson --version
+          ninja --version
+          cmake --version | head -1
+
+      - name: Checkout pinned sources
+        run: |
+          set -euo pipefail
+          mkdir -p _src
+          cd _src
+          git clone --depth 1 --branch "$WLR_TAG" "$WLR_REPO" wlroots
+          test "$(git -C wlroots rev-parse HEAD)" = "$WLR_COMMIT"
+          git clone --depth 1 --branch "$UMBRIEL_TAG" "$UMBRIEL_REPO" umbriel
+          test "$(git -C umbriel rev-parse HEAD)" = "$UMBRIEL_COMMIT"
+          git clone --depth 1 --branch "$ANLAND_TAG" "$ANLAND_REPO" anland
+          test "$(git -C anland rev-parse HEAD)" = "$ANLAND_COMMIT"
+          git -C wlroots rev-parse HEAD > wlroots.head
+          git -C umbriel rev-parse HEAD > umbriel.head
+          git -C anland rev-parse HEAD > anland.head
+
+      - name: Build Anland libdisplay_producer (pinned 5.24)
+        run: |
+          set -euo pipefail
+          cmake -S _src/anland/libdisplay_producer -B _src/build-display-producer \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PWD/_src/anland-prefix" \
+            -DCMAKE_INSTALL_LIBDIR=lib
+          cmake --build _src/build-display-producer --target display_producer \
+            --parallel "$(nproc)"
+          cmake --install _src/build-display-producer
+          test -f _src/anland-prefix/lib/pkgconfig/display-producer.pc
+
+      - name: Apply wlroots patches and copy Anland backend sources
+        run: |
+          set -euo pipefail
+          cd _src/wlroots
+          for p in "$GITHUB_WORKSPACE"/patches/umbriel-native/000[1-3]-*.patch; do
+            echo "applying $p"
+            git apply --verbose "$p"
+          done
+          mkdir -p backend/anland
+          cp "$GITHUB_WORKSPACE"/patches/umbriel-native/anland-wlroots/backend/*.c backend/anland/
+          cp "$GITHUB_WORKSPACE"/patches/umbriel-native/anland-wlroots/backend/internal.h backend/anland/
+          cp "$GITHUB_WORKSPACE"/patches/umbriel-native/anland-wlroots/include/wlr/backend/anland.h \
+            include/wlr/backend/anland.h
+          test -f backend/anland/anland.c
+          test -f include/wlr/backend/anland.h
+
+      - name: Apply Umbriel backend_manager patch (v1.1.0, apply-check only)
+        run: |
+          set -euo pipefail
+          cd _src/umbriel
+          PATCH="$GITHUB_WORKSPACE/patches/umbriel-native/0004-backend-manager-native-anland.patch"
+          git apply --check "$PATCH"
+          git apply --stat "$PATCH" | tee ../umbriel-apply.log
+          git apply "$PATCH"
+          grep -n "UMBRIEL_ANLAND_SOCKET" src/server/backend_manager.cpp | tee -a ../umbriel-apply.log
+          echo "NOTE: full Umbriel compile is NOT part of this job (its full dependency set is not installed here)." >> ../umbriel-apply.log
+
+      - name: "Configure wlroots (minimal: core + Anland backend only)"
+        run: |
+          set -euo pipefail
+          export PKG_CONFIG_PATH="$PWD/_src/anland-prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+          export LD_LIBRARY_PATH="$PWD/_src/anland-prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          meson setup _src/build-wlroots _src/wlroots \
+            --prefix="$PWD/_src/wlroots-prefix" \
+            -Dauto_features=disabled \
+            -Dexamples=false \
+            -Dsession=disabled \
+            -Dxwayland=disabled \
+            -Dcolor-management=disabled \
+            -Dlibliftoff=disabled 2>&1 | tee _src/meson-setup.log
+
+      - name: Compile wlroots + Anland backend
+        run: |
+          set -euo pipefail
+          export PKG_CONFIG_PATH="$PWD/_src/anland-prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+          export LD_LIBRARY_PATH="$PWD/_src/anland-prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          meson compile -C _src/build-wlroots --verbose 2>&1 | tee _src/build-wlroots.log
+
+      - name: Verify built library and exported symbols
+        run: |
+          set -euo pipefail
+          LIB=$(find _src/build-wlroots -maxdepth 1 -name 'libwlroots-0.20.so' | head -1)
+          test -n "$LIB"
+          echo "lib=$LIB"
+          nm -D --defined-only "$LIB" | grep -E ' (wlr_anland_backend_create|wlr_swapchain_create_external)$' | tee _src/symbols.txt
+          grep -q ' wlr_anland_backend_create$' _src/symbols.txt
+          grep -q ' wlr_swapchain_create_external$' _src/symbols.txt
+          meson install -C _src/build-wlroots
+          ls -la _src/wlroots-prefix
+
+      - name: Upload build logs and artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: umbriel-native-anland-wlroots-${{ github.run_id }}
+          path: |
+            _src/build-wlroots/libwlroots-0.20.so
+            _src/build-wlroots.log
+            _src/meson-setup.log
+            _src/symbols.txt
+            _src/wlroots.head
+            _src/umbriel.head
+            _src/anland.head
+            _src/umbriel-apply.log
+          if-no-files-found: warn
+          retention-days: 3

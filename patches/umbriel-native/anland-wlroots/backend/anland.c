@@ -1,0 +1,326 @@
+#include "internal.h"
+
+#include <wlr/backend/anland.h>
+
+static void remove_sources(struct anland_backend *backend) {
+	if (backend->scene_source != NULL) {
+		wl_event_source_remove(backend->scene_source);
+		backend->scene_source = NULL;
+	}
+	if (backend->pump_timer != NULL) {
+		wl_event_source_remove(backend->pump_timer);
+		backend->pump_timer = NULL;
+	}
+}
+
+static void drop_session(struct anland_backend *backend) {
+	remove_sources(backend);
+	if (backend->output.active_commit != 0) {
+		backend->output.active_commit = 0;
+	}
+	anland_drop_buffers(backend);
+	anland_de_backend_drop_session(backend->de);
+}
+
+void anland_arm_frame(struct anland_backend *backend) {
+	if (!backend->destroying && !backend->session_lost &&
+			backend->frame_timer != NULL) {
+		wl_event_source_timer_update(backend->frame_timer, 1);
+	}
+}
+
+static int frame_tick(void *data) {
+	struct anland_backend *backend = data;
+	struct anland_output *output = &backend->output;
+	anland_de_target_t target;
+	if (backend->destroying || backend->session_lost ||
+			output->buffer_count == 0 ||
+			anland_de_backend_get_writable_target(backend->de, &target) != 0 ||
+			target.generation != output->generation ||
+			target.count != output->buffer_count ||
+			target.index >= output->buffer_count ||
+			output->active_commit != 0 ||
+			output->buffers[target.index]->submitted) {
+		return 0;
+	}
+	wlr_output_update_needs_frame(&output->base);
+	wlr_output_send_frame(&output->base);
+	return 0;
+}
+
+static int pump_tick(void *data) {
+	struct anland_backend *backend = data;
+	anland_handle_ready(-1, WL_EVENT_READABLE, backend);
+	return 0;
+}
+
+static void announce_output(struct anland_backend *backend) {
+	if (backend->announced) {
+		return;
+	}
+	backend->announced = true;
+	wl_signal_emit_mutable(&backend->base.events.new_output,
+		&backend->output.base);
+}
+
+static bool attach_sources(struct anland_backend *backend) {
+	int ready_fd = anland_device_buffer_ready_fd(backend->device);
+	int flags = fcntl(ready_fd, F_GETFL);
+	if (flags < 0 || fcntl(ready_fd, F_SETFL, flags | O_NONBLOCK) < 0) {
+		return false;
+	}
+	backend->scene_source = wl_event_loop_add_fd(backend->loop,
+		anland_scene_event_fd(anland_de_backend_scene(backend->de)),
+		WL_EVENT_READABLE, anland_handle_scene, backend);
+	backend->pump_timer = wl_event_loop_add_timer(backend->loop, pump_tick,
+		backend);
+	return backend->scene_source != NULL && backend->pump_timer != NULL;
+}
+
+static void request_output_mode(struct anland_backend *backend) {
+	struct wlr_output_state state;
+	wlr_output_state_init(&state);
+	wlr_output_state_set_custom_mode(&state, backend->width, backend->height,
+		backend->refresh_mhz);
+	if (backend->announced) {
+		wlr_output_send_request_state(&backend->output.base, &state);
+	} else {
+		// No mode existed at wlr_output_init() time (deferred connector), so
+		// mode and enable must be applied atomically.
+		wlr_output_state_set_enabled(&state, true);
+		wlr_output_commit_state(&backend->output.base, &state);
+	}
+	wlr_output_state_finish(&state);
+}
+
+static int reconnect(void *data) {
+	struct anland_backend *backend = data;
+	if (backend->destroying) {
+		return 0;
+	}
+	if (!backend->session_lost &&
+			anland_device_is_connected(backend->device)) {
+		return 0;
+	}
+
+	drop_session(backend);
+
+	if (!anland_device_is_daemon_alive(backend->device) &&
+			anland_de_backend_reopen(backend->de, backend->socket_path) != 0) {
+		goto retry;
+	}
+	if (anland_de_backend_reconnect(backend->de) != 0) {
+		anland_dispatch_scene(backend);
+		goto retry;
+	}
+	anland_dispatch_scene(backend);
+
+	anland_device_output_t info;
+	if (anland_de_backend_get_output(backend->de, &info) != 0) {
+		goto unusable;
+	}
+	backend->width = info.width;
+	backend->height = info.height;
+	backend->format = info.format;
+	backend->refresh_mhz = info.refresh_mhz;
+	backend->primary_formats_ready = false;
+
+	if (!attach_sources(backend)) {
+		goto unusable;
+	}
+	anland_de_target_t target;
+	if (anland_de_backend_get_writable_target(backend->de, &target) != 0) {
+		goto retry;
+	}
+	if (!anland_import_buffers(backend)) {
+		goto unusable;
+	}
+
+	backend->session_lost = false;
+	request_output_mode(backend);
+	announce_output(backend);
+	anland_arm_frame(backend);
+	return 0;
+
+unusable:
+	drop_session(backend);
+retry:
+	if (backend->reconnect_source != NULL) {
+		wl_event_source_timer_update(backend->reconnect_source,
+			ANLAND_RECONNECT_MS);
+	}
+	return 0;
+}
+
+static bool backend_start(struct wlr_backend *base) {
+	struct anland_backend *backend = wl_container_of(base, backend, base);
+	if (backend->reconnect_source == NULL) {
+		backend->reconnect_source =
+			wl_event_loop_add_timer(backend->loop, reconnect, backend);
+	}
+	backend->frame_timer =
+		wl_event_loop_add_timer(backend->loop, frame_tick, backend);
+	if (backend->reconnect_source == NULL || backend->frame_timer == NULL) {
+		return false;
+	}
+	reconnect(backend);
+	return true;
+}
+
+static void backend_destroy(struct wlr_backend *base) {
+	struct anland_backend *backend = wl_container_of(base, backend, base);
+	backend->destroying = true;
+	if (backend->reconnect_source != NULL) {
+		wl_event_source_remove(backend->reconnect_source);
+		backend->reconnect_source = NULL;
+	}
+	if (backend->frame_timer != NULL) {
+		wl_event_source_remove(backend->frame_timer);
+		backend->frame_timer = NULL;
+	}
+	remove_sources(backend);
+	backend->session_lost = true;
+	anland_drop_buffers(backend);
+	anland_de_backend_drop_session(backend->de);
+	if (backend->output_initialized) {
+		wlr_output_destroy(&backend->output.base);
+		backend->output_initialized = false;
+	}
+	anland_de_backend_destroy(backend->de);
+	backend->de = NULL;
+	backend->device = NULL;
+	if (backend->drm_fd >= 0) {
+		close(backend->drm_fd);
+	}
+	wlr_drm_format_set_finish(&backend->primary_formats);
+	wlr_backend_finish(base);
+	free(backend->socket_path);
+	free(backend);
+}
+
+static int backend_get_drm_fd(struct wlr_backend *base) {
+	struct anland_backend *backend = wl_container_of(base, backend, base);
+	return backend->drm_fd;
+}
+
+static const struct wlr_backend_impl backend_impl = {
+	.start = backend_start,
+	.destroy = backend_destroy,
+	.get_drm_fd = backend_get_drm_fd,
+};
+
+struct wlr_backend *wlr_anland_backend_create(struct wl_event_loop *loop,
+		const char *socket_path) {
+	struct anland_backend *backend = calloc(1, sizeof(*backend));
+	if (backend == NULL) {
+		return NULL;
+	}
+	backend->loop = loop;
+	backend->drm_fd = -1;
+	backend->socket_path = strdup(socket_path != NULL ? socket_path : "");
+	if (backend->socket_path == NULL) {
+		free(backend);
+		return NULL;
+	}
+
+	const char *drm_path = getenv("ANLAND_DRM_DEVICE");
+	if (drm_path == NULL || *drm_path == '\0') {
+		drm_path = getenv("WLR_RENDER_DRM_DEVICE");
+	}
+	if (drm_path != NULL && *drm_path != '\0') {
+		backend->drm_fd = open(drm_path, O_RDWR | O_CLOEXEC);
+		if (backend->drm_fd < 0) {
+			wlr_log_errno(WLR_ERROR, "anland: cannot open DRM device %s",
+				drm_path);
+			goto fail;
+		}
+	}
+
+	const anland_de_backend_config_t config = {
+		.present = {
+			.endpoint = socket_path,
+			.defer_connector = true,
+		},
+		.name = "umbriel",
+	};
+	backend->de = anland_de_backend_create(&config);
+	if (backend->de == NULL) {
+		wlr_log_errno(WLR_ERROR,
+			"anland: shared device handshake failed at %s",
+			backend->socket_path);
+		goto fail;
+	}
+	backend->device = anland_de_backend_device(backend->de);
+
+	anland_device_output_t info;
+	if (anland_device_get_outputs(backend->device, &info, 1) != 1) {
+		goto fail;
+	}
+	backend->width = info.width;
+	backend->height = info.height;
+	backend->format = info.format;
+	backend->refresh_mhz = info.refresh_mhz;
+
+	const anland_layer_desc_t layer = {
+		.kind = ANLAND_LAYER_NORMAL,
+		.name = "Umbriel desktop",
+		.opacity = 1,
+		.visible = true,
+	};
+	if (anland_de_backend_add_window_desc(backend->de, 1, &layer,
+			&backend->output_layer) != 0) {
+		goto fail;
+	}
+
+	wlr_backend_init(&backend->base, &backend_impl);
+	backend->base.buffer_caps = WLR_BUFFER_CAP_DMABUF;
+
+	struct wlr_output_state state;
+	wlr_output_state_init(&state);
+	if (backend->width != 0 && backend->height != 0) {
+		wlr_output_state_set_custom_mode(&state, backend->width,
+			backend->height, backend->refresh_mhz);
+	}
+	backend->output.backend = backend;
+	wlr_output_init(&backend->output.base, &backend->base,
+		&anland_output_impl, loop, &state);
+	backend->output_initialized = true;
+	wlr_output_state_finish(&state);
+
+	wlr_output_set_name(&backend->output.base, "ANLAND-1");
+	wlr_output_set_description(&backend->output.base,
+		"Anland native output");
+
+	backend->reconnect_source =
+		wl_event_loop_add_timer(loop, reconnect, backend);
+	backend->frame_timer =
+		wl_event_loop_add_timer(loop, frame_tick, backend);
+	if (backend->reconnect_source == NULL || backend->frame_timer == NULL) {
+		goto fail_initialized;
+	}
+	backend->session_lost = true;
+	return &backend->base;
+
+fail_initialized:
+	backend->destroying = true;
+	if (backend->reconnect_source != NULL) {
+		wl_event_source_remove(backend->reconnect_source);
+		backend->reconnect_source = NULL;
+	}
+	if (backend->frame_timer != NULL) {
+		wl_event_source_remove(backend->frame_timer);
+		backend->frame_timer = NULL;
+	}
+	wlr_output_destroy(&backend->output.base);
+	backend->output_initialized = false;
+fail:
+	if (backend->de != NULL) {
+		anland_de_backend_destroy(backend->de);
+	}
+	if (backend->drm_fd >= 0) {
+		close(backend->drm_fd);
+	}
+	free(backend->socket_path);
+	free(backend);
+	return NULL;
+}

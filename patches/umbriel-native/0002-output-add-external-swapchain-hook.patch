@@ -1,0 +1,81 @@
+diff --git a/include/wlr/interfaces/wlr_output.h b/include/wlr/interfaces/wlr_output.h
+index 6da2c2c..9772ddf 100644
+--- a/include/wlr/interfaces/wlr_output.h
++++ b/include/wlr/interfaces/wlr_output.h
+@@ -13,6 +13,8 @@
+ #include <wlr/backend.h>
+ #include <wlr/types/wlr_output.h>
+ 
++struct wlr_swapchain;
++
+ /**
+  * Output state fields that don't require backend support. Backends can ignore
+  * them without breaking the API contract.
+@@ -100,6 +102,20 @@ struct wlr_output_impl {
+ 	 */
+ 	const struct wlr_drm_format_set *(*get_primary_formats)(
+ 		struct wlr_output *output, uint32_t buffer_caps);
++
++	/**
++	 * Optional: return a swapchain backed by externally-managed buffers.
++	 *
++	 * When set, wlroots never allocates primary buffers for this output: both
++	 * wlr_output_configure_primary_swapchain() and the output swapchain manager
++	 * call this hook instead of wlr_swapchain_create(). The hook may return an
++	 * existing compatible swapchain, a newly imported one, or NULL on failure.
++	 * The returned swapchain must have the requested size; its buffer format
++	 * must be one of the output's primary formats.
++	 */
++	struct wlr_swapchain *(*create_external_swapchain)(
++		struct wlr_output *output, int width, int height,
++		const struct wlr_drm_format *format);
+ };
+ 
+ /**
+diff --git a/types/output/swapchain.c b/types/output/swapchain.c
+index 01857a2..1be0c8d 100644
+--- a/types/output/swapchain.c
++++ b/types/output/swapchain.c
+@@ -28,6 +28,16 @@ static struct wlr_swapchain *create_swapchain(struct wlr_output *output,
+ 		format_name ? format_name : "<unknown>", format.format, output->name);
+ 	free(format_name);
+ 
++	if (output->impl->create_external_swapchain != NULL) {
++		// Backends that own their buffers (Anland) receive the picked format
++		// and manage their own swapchain. Never fall back to allocator-owned
++		// buffers here: rendering into them would not reach the display.
++		struct wlr_swapchain *swapchain =
++			output->impl->create_external_swapchain(output, width, height, &format);
++		wlr_drm_format_finish(&format);
++		return swapchain;
++	}
++
+ 	if (!allow_modifiers && (format.len != 1 || format.modifiers[0] != DRM_FORMAT_MOD_LINEAR)) {
+ 		if (!wlr_drm_format_has(&format, DRM_FORMAT_MOD_INVALID)) {
+ 			wlr_log(WLR_DEBUG, "Implicit modifiers not supported");
+diff --git a/types/wlr_output_swapchain_manager.c b/types/wlr_output_swapchain_manager.c
+index d91d5f5..98c2802 100644
+--- a/types/wlr_output_swapchain_manager.c
++++ b/types/wlr_output_swapchain_manager.c
+@@ -86,6 +86,21 @@ static struct wlr_swapchain *manager_output_get_swapchain(
+ 		return manager_output->new_swapchain;
+ 	}
+ 
++	if (output->impl->create_external_swapchain != NULL) {
++		// Externally-managed outputs (Anland): never allocate buffers through
++		// the allocator. The live swapchain is reused when compatible (the
++		// check above); otherwise the backend imports a fresh set and the
++		// manager replaces the live swapchain on apply.
++		struct wlr_swapchain *swapchain =
++			output->impl->create_external_swapchain(output, width, height, format);
++		if (swapchain == NULL) {
++			return NULL;
++		}
++		wlr_swapchain_destroy(manager_output->new_swapchain);
++		manager_output->new_swapchain = swapchain;
++		return swapchain;
++	}
++
+ 	struct wlr_swapchain *swapchain = wlr_swapchain_create(output->allocator, width, height, format);
+ 	if (swapchain == NULL) {
+ 		return NULL;
