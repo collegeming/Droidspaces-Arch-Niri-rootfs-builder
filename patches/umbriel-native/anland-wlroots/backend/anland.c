@@ -11,6 +11,10 @@ static void remove_sources(struct anland_backend *backend) {
 		wl_event_source_remove(backend->pump_timer);
 		backend->pump_timer = NULL;
 	}
+	if (backend->ready_source != NULL) {
+		wl_event_source_remove(backend->ready_source);
+		backend->ready_source = NULL;
+	}
 }
 
 static void drop_session(struct anland_backend *backend) {
@@ -69,12 +73,15 @@ static bool attach_sources(struct anland_backend *backend) {
 	if (flags < 0 || fcntl(ready_fd, F_SETFL, flags | O_NONBLOCK) < 0) {
 		return false;
 	}
+	backend->ready_source = wl_event_loop_add_fd(backend->loop, ready_fd,
+		WL_EVENT_READABLE, anland_handle_ready, backend);
 	backend->scene_source = wl_event_loop_add_fd(backend->loop,
 		anland_scene_event_fd(anland_de_backend_scene(backend->de)),
 		WL_EVENT_READABLE, anland_handle_scene, backend);
 	backend->pump_timer = wl_event_loop_add_timer(backend->loop, pump_tick,
 		backend);
-	return backend->scene_source != NULL && backend->pump_timer != NULL;
+	return backend->ready_source != NULL && backend->scene_source != NULL &&
+		backend->pump_timer != NULL;
 }
 
 static void request_output_mode(struct anland_backend *backend) {

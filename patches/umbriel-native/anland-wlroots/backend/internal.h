@@ -75,6 +75,7 @@ struct anland_backend {
 	struct wl_event_source *reconnect_source;
 	struct wl_event_source *frame_timer;
 	struct wl_event_source *pump_timer;
+	struct wl_event_source *ready_source;
 	struct wl_event_source *scene_source;
 
 	struct wlr_drm_format_set primary_formats;
