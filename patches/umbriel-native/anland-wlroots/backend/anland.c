@@ -98,6 +98,25 @@ static bool attach_sources(struct anland_backend *backend) {
 		backend->pump_timer != NULL;
 }
 
+// anland_device_output_t.format is the consumer HAL pixel layout, not a DRM
+// fourcc. The backend publishes primary formats to wlroots before the first
+// buffer import, so convert it here; anland_import_buffers() later replaces
+// this with the authoritative fourcc from the actual imported framebuffer.
+static uint32_t anland_hal_format_to_drm(uint32_t format) {
+	switch (format) {
+	case 1:
+		return DRM_FORMAT_ABGR8888;
+	case 2:
+		return DRM_FORMAT_XBGR8888;
+	case 5:
+		return DRM_FORMAT_ARGB8888;
+	case 43:
+		return DRM_FORMAT_ABGR2101010;
+	default:
+		return 0;
+	}
+}
+
 static void request_output_mode(struct anland_backend *backend) {
 	struct wlr_output_state state;
 	wlr_output_state_init(&state);
@@ -138,12 +157,17 @@ static int reconnect(void *data) {
 	// Read the device directly. Dispatching here would consume the first
 	// RENDER_TARGET_READY while session_lost is still true, and reconnect() has
 	// already pumped any pending buffer-ready signal.
-	if (anland_device_get_outputs(backend->device, &info, 1) != 1) {
+	if (anland_device_get_outputs(backend->device, &info, 1) != 1 ||
+			!info.connected || info.width == 0 || info.height == 0 ||
+			info.format == 0) {
 		goto unusable;
 	}
 	backend->width = info.width;
 	backend->height = info.height;
-	backend->format = info.format;
+	backend->format = anland_hal_format_to_drm(info.format);
+	if (backend->format == 0) {
+		goto unusable;
+	}
 	backend->refresh_mhz = info.refresh_mhz;
 	backend->primary_formats_ready = false;
 
@@ -285,7 +309,7 @@ struct wlr_backend *wlr_anland_backend_create(struct wl_event_loop *loop,
 	}
 	backend->width = info.width;
 	backend->height = info.height;
-	backend->format = info.format;
+	backend->format = anland_hal_format_to_drm(info.format);
 	backend->refresh_mhz = info.refresh_mhz;
 
 	const anland_layer_desc_t layer = {
