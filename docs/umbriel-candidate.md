@@ -49,4 +49,26 @@ P1 提交 `651d3cd` 增加内层 Noctalia、外层全屏与记录 PID 的重启�
 
 7. P1 画面验证发现：nested Umbriel 自身可用发行版 Mesa Zink→MaliBridge 初始化 umbrielfx 并绘制装饰边框，但 Zink/MaliBridge GPU 客户端提交的 dmabuf 在内层呈黑窗；`VKBRIDGE_WSI_SHM=1` 未改变 Zink EGL 分配路径。CPU foot 与 `LIBGL_ALWAYS_SOFTWARE=1` 的 llvmpipe kitty 通过 SHM 正常显示；将 `umbriel-nested-shell` 切换到 llvmpipe 后，Noctalia 的壁纸、顶栏及欢迎面板可由 `grim` 真实截取。`umbriel-p1.toml` 的 `[environment]` 同时为 Umbriel/Noctalia 派生的应用设置软件呈现环境。这是可用性 workaround，不应当成 GPU 零拷贝或最终原生实现；原生后端需直接解决 dmabuf 导入/呈现。
 
-这证明 Mali 路径上具备运行 Umbriel 的基础渲染能力，但仍是调试原型：shim 未合入上游源码，尚无原生 Anland 后端、直接 DRM 输出、完整 TOML 配置迁移与整会话替换。正式切换前需将兼容处理做成可审查补丁，实装 Anland producer 输出/输入/fence/剪贴板/音频，并重新做 20–30 轮或 30 分钟以上验收。原始日志与截图见工作区 `DroidSpaces/.references/evidence/20261227-umbriel-impl/`。
+这证明 Mali 路径上具备运行 Umbriel 的基础渲染能力，但仍是调试原型：shim 未合入上游源码，上游尚无原生 Anland 后端、直接 DRM 输出、完整 TOML 配置迁移与整会话替换。正式切换前需将兼容处理做成可审查补丁，实装 Anland producer 输出/输入/fence/剪贴板/音频，并重新做 20–30 轮或 30 分钟以上验收。原始日志与截图见工作区 `DroidSpaces/.references/evidence/20261227-umbriel-impl/`。
+
+## 实验性原生 Anland staging 安装器
+
+原生 Anland 输出后端与 patched wlroots/Umbriel 由 `feat/umbriel-native-ci` 的独立 CI 构建，产物是自包含 staging 归档。P1 rootfs 不会自动启用它；需要设备验证时，可用 `scripts/umbriel/install-native-stage.sh` 把归档安装到候选容器的目标 rootfs：
+
+```sh
+scripts/umbriel/install-native-stage.sh <umbriel-native-stage-*.tar.gz> [--root <rootfs-dir>]
+```
+
+安装器校验归档路径和内部 `SHA256SUMS`，可选 `UMBRIEL_NATIVE_STAGE_SHA256`；只写入 `/opt/umbriel-native/releases/<sha16>`、`current` 符号链接和 `/usr/local/bin/umbriel-native-session`，不覆盖 `/usr/bin/umbriel`、系统库或 P1 的 `desktop-session.service`。启动器仍由设备侧测试流程手动调用，调用前需停止当前 desktop-session，测试后由操作者恢复 P1 服务。
+
+手动 workflow `verify-umbriel-native-stage.yml` 可复验安装器与缺失 Anland daemon 的失败路径（仅日志检查，不发布、不部署）：
+
+```sh
+gh workflow run verify-umbriel-native-stage.yml \
+  -R collegeming/Droidspaces-Arch-Niri-rootfs-builder \
+  --ref xring-o3-mali \
+  -f native_run_id=<native-ci run id> \
+  -f expected_sha256=<stage tar SHA-256>
+```
+
+2026-12-28 的验证为 run 52182256484：安装 `545256c3bf5aeaae`，`umbriel --version` 为 `1.1.0`，缺失 socket 时 `smoke_rc=1` 且日志含 `failed to create the native Anland backend`。未在设备上验证原生输出。
