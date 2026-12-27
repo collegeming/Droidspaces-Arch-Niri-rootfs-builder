@@ -133,6 +133,26 @@ static void request_output_mode(struct anland_backend *backend) {
 	wlr_output_state_finish(&state);
 }
 
+static bool begin_connected_session(struct anland_backend *backend) {
+	if (!attach_sources(backend)) {
+		return false;
+	}
+	backend->session_lost = false;
+	request_output_mode(backend);
+	announce_output(backend);
+	// The consumer may not have selected its first target yet. Do not fail
+	// just because no target is writable now: the ready event source will
+	// pump the scene and import buffers when the first target is published.
+	int pump_rc = anland_de_backend_pump(backend->de, 0);
+	anland_dispatch_scene(backend);
+	if (!anland_device_is_connected(backend->device)) {
+		anland_mark_session_lost(backend);
+	} else if (pump_rc != 0 && backend->pump_timer != NULL) {
+		wl_event_source_timer_update(backend->pump_timer, 1);
+	}
+	return true;
+}
+
 static int reconnect(void *data) {
 	struct anland_backend *backend = data;
 	if (backend->destroying) {
@@ -171,23 +191,8 @@ static int reconnect(void *data) {
 	backend->refresh_mhz = info.refresh_mhz;
 	backend->primary_formats_ready = false;
 
-	if (!attach_sources(backend)) {
+	if (!begin_connected_session(backend)) {
 		goto unusable;
-	}
-
-	backend->session_lost = false;
-	request_output_mode(backend);
-	announce_output(backend);
-	// The consumer may not have selected its first target yet. Do not fail
-	// reconnection just because no target is writable now: the ready event
-	// source will pump the scene and import buffers when the first target is
-	// published.
-	int pump_rc = anland_de_backend_pump(backend->de, 0);
-	anland_dispatch_scene(backend);
-	if (!anland_device_is_connected(backend->device)) {
-		anland_mark_session_lost(backend);
-	} else if (pump_rc != 0 && backend->pump_timer != NULL) {
-		wl_event_source_timer_update(backend->pump_timer, 1);
 	}
 	return 0;
 
@@ -214,7 +219,14 @@ static bool backend_start(struct wlr_backend *base) {
 	if (backend->reconnect_source == NULL || backend->frame_timer == NULL) {
 		return false;
 	}
-	reconnect(backend);
+	if (!backend->session_lost &&
+			anland_device_is_connected(backend->device)) {
+		if (!backend->announced && !begin_connected_session(backend)) {
+			return false;
+		}
+	} else {
+		reconnect(backend);
+	}
 	return true;
 }
 
@@ -302,6 +314,11 @@ struct wlr_backend *wlr_anland_backend_create(struct wl_event_loop *loop,
 		goto fail;
 	}
 	backend->device = anland_de_backend_device(backend->de);
+	if (anland_de_backend_reconnect(backend->de) != 0) {
+		wlr_log(WLR_ERROR, "anland: initial connect failed at %s",
+			backend->socket_path);
+		goto fail;
+	}
 
 	anland_device_output_t info = {0};
 	bool have_output = false;
@@ -367,7 +384,9 @@ struct wlr_backend *wlr_anland_backend_create(struct wl_event_loop *loop,
 	if (backend->reconnect_source == NULL || backend->frame_timer == NULL) {
 		goto fail_initialized;
 	}
-	backend->session_lost = true;
+	// Connected and output created synchronously; backend_start() attaches
+	// event sources and announces the output.
+	backend->session_lost = false;
 	return &backend->base;
 
 fail_initialized:
