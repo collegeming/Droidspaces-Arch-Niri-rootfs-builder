@@ -277,7 +277,9 @@ jobs:
               > "umbriel-native-stage-${GITHUB_RUN_ID}.tar.gz.sha256"
           )
           tar -tzf "_src/umbriel-native-stage-${GITHUB_RUN_ID}.tar.gz" \
-            | grep -q "umbriel-native-stage-${GITHUB_RUN_ID}/bin/umbriel"
+            > "_src/umbriel-native-stage-contents.txt"
+          grep -q "umbriel-native-stage-${GITHUB_RUN_ID}/bin/umbriel" \
+            "_src/umbriel-native-stage-contents.txt"
 
       - name: Upload build logs and artifacts
         if: always()
