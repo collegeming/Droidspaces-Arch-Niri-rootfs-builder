@@ -9,7 +9,7 @@ case "$desktop" in
     kde|kde-mobile) installer="/usr/local/sbin/install-anland-kde" ;;
     gnome) installer="/usr/local/sbin/install-anland-gnome" ;;
     anland-next) installer="/usr/local/sbin/install-anland-next" ;;
-    niri) installer="/usr/local/sbin/install-anland-niri" ;;
+    niri|umbriel) installer="/usr/local/sbin/install-anland-niri" ;;
     hyprland) installer="/usr/local/sbin/install-anland-hyprland" ;;
     mango) installer="/usr/local/sbin/install-anland-mango" ;;
     denial) installer="/usr/local/sbin/install-anland-denial" ;;

@@ -39,6 +39,10 @@ case "${DESKTOP:-}:${DISPLAY_BACKEND:-}" in
         fi
         command_line='exec /usr/bin/niri-anland'
         ;;
+    # Umbriel 候选 rootfs：先直接启动发行版包的 umbrielfx 合成器，保留
+    # /etc/environment 中的 XRING-O3 环境供实测；尚未接入原生 Anland 后端。
+    # nested 冒烟由候选容器内单独的调试命令完成，不修改此 systemd 会话。
+    umbriel:anland-wayland) command_line='exec /usr/bin/umbriel' ;;
     hyprland:anland-wayland) command_line='exec /usr/bin/hyprland-anland' ;;
     mango:anland-wayland) command_line='exec /usr/bin/mango-anland' ;;
     denial:anland-wayland) command_line='exec /usr/bin/denial-anland' ;;

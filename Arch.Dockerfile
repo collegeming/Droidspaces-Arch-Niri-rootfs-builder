@@ -23,7 +23,7 @@ ARG ANLAND_RELEASE_REPOSITORY=Goldzxcbug/droidspaces-package
 ARG ANLAND_PACKAGE_REVISION=unknown
 # XRING-O3 设备脚本从复刻包按固定 commit 拉取，builder 不再保存副本。
 ARG XRING_O3_KIT_REPO=https://github.com/collegeming/xring-o3-droidspaces-package.git
-ARG XRING_O3_KIT_REF=b20ee54c7f0a97f1cc3b6e9a375ed2253d818589
+ARG XRING_O3_KIT_REF=c3a4ea4a9ed08df98b6804c81e0e08a79282b92d
 # 最终阶段：桌面偏好设置开关（与 scripts/preferences/apply-preferences.sh 对应）
 # 默认开启：文档 01/02 要求开箱可用，关闭会产出“有 niri 但没有终端/输入法”的镜像。
 ARG APPLY_PREFERENCES=true
@@ -34,10 +34,10 @@ ARG OUTPUT_SCALE=2
 ARG OUTPUT_MODE=native
 ######################################################
 
-# 本分支只交付 Arch + niri + XRING-O3 Mali。其它组合在拉取依赖前直接失败，
-# 避免产出缺少 GPU 栈、看起来可用但不能渲染的镜像。
-RUN if [ "$DESKTOP" != "niri" ] || [ "$DISPLAY_BACKEND" != "anland-wayland" ]; then \
-        echo "错误：xring-o3-mali-clean 只支持 Arch + niri + anland-wayland。" >&2; \
+# XRING-O3 Mali 交付 Arch + niri；Arch + umbriel 是带 umbrielfx 的候选验证
+# rootfs。其它组合在拉取依赖前直接失败。
+RUN if { [ "$DESKTOP" != "niri" ] && [ "$DESKTOP" != "umbriel" ]; } || [ "$DISPLAY_BACKEND" != "anland-wayland" ]; then \
+        echo "错误：xring-o3-mali 只支持 Arch + niri/umbriel + anland-wayland。" >&2; \
         echo "当前 DESKTOP=${DESKTOP:-<未设置>}，DISPLAY_BACKEND=${DISPLAY_BACKEND:-<未设置>}。" >&2; \
         exit 1; \
     fi && \
@@ -150,6 +150,8 @@ RUN chmod +x /usr/local/sbin/install-anland-* /usr/local/sbin/install-mesa /usr/
     fi
 
 # 启用 Anland 时从固定滚动 GitHub Release 安装对应桌面的 ARM64 包。
+# Umbriel bring-up 暂借已验证的 niri-anland 作为外层 Wayland 宿主；安装器
+# install-anland-desktop 将 umbriel 映射到 niri 包，直到原生后端完成。
 RUN if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
         echo "--> [enabled] Installing Anland $DESKTOP packages (${ANLAND_PACKAGE_REVISION})..." && \
         ANLAND_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \

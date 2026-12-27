@@ -222,7 +222,7 @@ if [[ "$desktop" == anland-next && "$backend" != anland-wayland ]]; then
     echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
     exit 1
 fi
-if [[ "$desktop" =~ ^(niri|hyprland|mango|denial)$ && "$backend" != anland-wayland ]]; then
+if [[ "$desktop" =~ ^(niri|umbriel|hyprland|mango|denial)$ && "$backend" != anland-wayland ]]; then
     echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
     exit 1
 fi

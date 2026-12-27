@@ -12,6 +12,9 @@ anland_package_family() {
         # 正好是 anland-${family}-packages / anland-${family}-manifest 的形状。
         anland-next) printf '%s\n' session ;;
         niri|hyprland|mango|denial) printf '%s\n' "$desktop" ;;
+        # Umbriel候选 rootfs 暂以已验证 niri-anland 作为外层 Wayland 宿主，
+        # 供 nested 渲染器验证；Umbriel 原生 Anland 后端仍待实现。
+        umbriel) printf '%s\n' niri ;;
         *) return 1 ;;
     esac
 }

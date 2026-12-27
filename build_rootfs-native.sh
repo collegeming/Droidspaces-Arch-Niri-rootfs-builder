@@ -7,7 +7,7 @@ source "$REPO_DIR/scripts/lib/rootfs-config.sh"
 # 最终阶段（可选，均可用环境变量传入）
 #   APPLY_PREFERENCES/PREFERENCES_*：rootfs 构建末尾应用桌面偏好设置
 #   MALI_STACK_*：xring-o3 设备分支的 Mali 栈离线包
-#   DROIDSPACES_DEVICE_PROFILE=xring-o3：启用设备构建校验（Arch + niri + Mali 栈）
+#   DROIDSPACES_DEVICE_PROFILE=xring-o3：启用设备构建校验（Arch + niri/umbriel + Mali 栈）
 : "${APPLY_PREFERENCES:=false}"
 : "${PREFERENCES_PROFILE:=arch-niri-noctalia}"
 : "${PREFERENCES_STRICT:=false}"
@@ -101,7 +101,7 @@ case "$ENABLE_systemd257" in
 esac
 
 if [[ "$DESKTOP" == kde-mobile || "$DESKTOP" == gnome || "$DESKTOP" == anland-next || \
-      "$DESKTOP" == niri || "$DESKTOP" == hyprland || "$DESKTOP" == mango || "$DESKTOP" == denial ]]; then
+      "$DESKTOP" == niri || "$DESKTOP" == umbriel || "$DESKTOP" == hyprland || "$DESKTOP" == mango || "$DESKTOP" == denial ]]; then
   DISPLAY_BACKEND="anland-wayland"
 fi
 if [[ "$DISPLAY_BACKEND" == anland-wayland ]]; then
@@ -119,7 +119,7 @@ fi
 # 其余桌面/发行版保持原有 false 行为；-c 显式传参始终优先。
 if [ -z "$ENABLE_mesa" ]; then
   case "$DESKTOP" in
-    niri|kde) ENABLE_mesa="true" ;;
+    niri|umbriel|kde) ENABLE_mesa="true" ;;
     *) ENABLE_mesa="false" ;;
   esac
 fi
@@ -150,9 +150,9 @@ if [ -n "$DROIDSPACES_DEVICE_PROFILE" ]; then
     exit 1
   fi
   case "$PREFIX:$DESKTOP" in
-    Arch:niri|Fedora-45:kde) ;;
+    Arch:niri|Arch:umbriel|Fedora-45:kde) ;;
     *)
-      echo "错误：xring-o3 设备构建仅支持 Arch+niri 或 Fedora-45+kde（当前：$PREFIX + $DESKTOP）。" >&2
+      echo "错误：xring-o3 设备构建仅支持 Arch+niri/umbriel 或 Fedora-45+kde（当前：$PREFIX + $DESKTOP）。" >&2
       exit 1
       ;;
   esac
@@ -246,12 +246,13 @@ if [ "$DESKTOP" = "none" ]; then
 else
   DISPLAY_LABEL="$(display_backend_label "$DISPLAY_BACKEND")"
 fi
-# xring-o3 设备分支使用稳定、可读的镜像名：Arch-Niri / Fedora-KDE。
+# xring-o3 设备分支使用稳定、可读的镜像名：Arch-Niri / Arch-Umbriel / Fedora-KDE。
 # 旧归档由发布侧保留为 <name>-BackupN，不再把版本号塞进产品名。
 IMAGE_NAME=
 if [ "${DROIDSPACES_DEVICE_PROFILE:-}" = "xring-o3" ]; then
   case "$PREFIX:$DESKTOP" in
     Arch:niri) IMAGE_NAME="Arch-Niri" ;;
+    Arch:umbriel) IMAGE_NAME="Arch-Umbriel" ;;
     Fedora-45:kde) IMAGE_NAME="Fedora-KDE" ;;
   esac
 fi

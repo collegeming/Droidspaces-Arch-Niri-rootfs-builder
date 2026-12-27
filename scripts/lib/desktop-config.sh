@@ -8,6 +8,7 @@ desktop_normalize() {
         GNOME|gnome) printf '%s\n' gnome ;;
         'Anland Next'|anland-next) printf '%s\n' anland-next ;;
         Niri|niri) printf '%s\n' niri ;;
+        Umbriel|umbriel) printf '%s\n' umbriel ;;
         Hyprland|hyprland) printf '%s\n' hyprland ;;
         Mango|mango) printf '%s\n' mango ;;
         Denial|denial) printf '%s\n' denial ;;
@@ -23,6 +24,7 @@ desktop_label() {
         gnome) printf '%s\n' GNOME ;;
         anland-next) printf '%s\n' 'Anland Next' ;;
         niri) printf '%s\n' Niri ;;
+        umbriel) printf '%s\n' Umbriel ;;
         hyprland) printf '%s\n' Hyprland ;;
         mango) printf '%s\n' Mango ;;
         denial) printf '%s\n' Denial ;;
@@ -57,9 +59,9 @@ desktop_target_supported() {
     local target="${1:-}"
     local desktop="${2:-}"
 
-    # 本分支只交付 XRING-O3 Mali 设备镜像：Arch + niri。
+    # XRING-O3 Mali：Arch + niri 是已验证桌面；Arch + umbriel 是候选验证 rootfs。
     target_is_known "$target" || return 1
-    [[ "$target" == Arch && "$desktop" == niri ]]
+    [[ "$target" == Arch && ( "$desktop" == niri || "$desktop" == umbriel ) ]]
 }
 
 desktop_backend_supported() {
@@ -74,6 +76,9 @@ desktop_backend_supported() {
 desktop_wayland_targets_json() {
     case "${1:-}" in
         niri)
+            printf '%s\n' '["Arch"]'
+            ;;
+        umbriel)
             printf '%s\n' '["Arch"]'
             ;;
         *) return 1 ;;

@@ -1,0 +1,149 @@
+name: 构建 Umbriel 候选 RootFS
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_version:
+        description: 候选版本标签（写入归档文件名）
+        required: true
+        type: string
+        default: umbriel-20261227
+      custom_username:
+        description: 桌面用户（uid 1000）
+        required: true
+        type: string
+        default: colle
+      desktop_autostart:
+        description: 启用 umbriel desktop-session 开机自启（首轮 nested 验证建议 false）
+        required: true
+        type: boolean
+        default: false
+      enable_fcitx5:
+        description: 预装 fcitx5 与中文输入法
+        required: true
+        type: boolean
+        default: true
+      publish_release:
+        description: 将候选归档发布为 prerelease（不替换 Arch-Niri）
+        required: true
+        type: boolean
+        default: true
+      release_tag:
+        description: 候选滚动 release 标签
+        required: true
+        type: string
+        default: umbriel-rootfs-candidates
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-umbriel-rootfs-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+env:
+  ANLAND_RELEASE_REPOSITORY: collegeming/xring-o3-droidspaces-package
+  DROIDSPACES_DEVICE_PROFILE: xring-o3
+  MALI_STACK_VERSION: 2026.11.12-v1
+  MALI_STACK_BUNDLE_URL: https://github.com/collegeming/xring-o3-droidspaces-package/releases/download/xring-o3-mali-stack-2026.11.12/xring-o3-mali-stack-2026.11.12-v1.tar.zst
+  MALI_STACK_BUNDLE_SHA256: b628b688ccd287a4d7c953c4ae93743b9a79d4e0e6f1cdaac15a2f7e047d3e06
+  OUTPUT_SCALE: "2"
+  OUTPUT_MODE: native
+  APPLY_PREFERENCES: "false"
+
+jobs:
+  build:
+    name: Arch + Umbriel + XRING-O3 Mali (aarch64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 300
+    steps:
+      - name: 检出 builder
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+
+      - name: 校验 Umbriel 构建入口
+        run: |
+          set -euo pipefail
+          test -x scripts/desktops/umbriel.sh
+          grep -q 'Umbriel|umbriel' scripts/lib/desktop-config.sh
+          grep -q 'Arch/umbriel' scripts/lib/desktop-config.sh
+          grep -q 'umbriel:anland-wayland' scripts/start-desktop-session.sh
+
+      - name: 构建候选 rootfs（发行版 umbriel + umbrielfx）
+        env:
+          CUSTOM_USERNAME: ${{ inputs.custom_username }}
+          DESKTOP_AUTOSTART: ${{ inputs.desktop_autostart }}
+          ENABLE_FCITX5: ${{ inputs.enable_fcitx5 }}
+          IMAGE_VERSION: ${{ inputs.image_version }}
+        run: |
+          set -euo pipefail
+          chmod +x build_rootfs-native.sh scripts/desktops/umbriel.sh
+          ./build_rootfs-native.sh \
+            -i Arch.Dockerfile \
+            -v "$IMAGE_VERSION" \
+            -K Umbriel \
+            -L "$DESKTOP_AUTOSTART" \
+            -B anland-wayland \
+            -P none \
+            -g true \
+            -a false \
+            -b true \
+            -c true \
+            -d false \
+            -e true \
+            -f false \
+            -h "$ENABLE_FCITX5" \
+            -n false \
+            -S false \
+            -u "$CUSTOM_USERNAME"
+          archive=$(find . -maxdepth 1 -type f -name 'Arch-Umbriel-Droidspaces-rootfs-*.tar.xz' -print -quit)
+          test -n "$archive"
+          test -s "$archive"
+          xz -t "$archive"
+          sha256sum "$archive" > "$archive.sha256"
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+          echo "ARCHIVE_SHA256=$(sha256sum "$archive" | awk '{print $1}')" >> "$GITHUB_ENV"
+          ls -lh "$archive"
+
+      - name: 上传候选 artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: Arch-Umbriel-rootfs-${{ inputs.image_version }}
+          path: |
+            Arch-Umbriel-Droidspaces-rootfs-*.tar.xz
+            Arch-Umbriel-Droidspaces-rootfs-*.tar.xz.sha256
+          retention-days: 3
+          if-no-files-found: error
+
+      - name: 发布候选 prerelease
+        if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          IMAGE_VERSION: ${{ inputs.image_version }}
+          CUSTOM_USERNAME: ${{ inputs.custom_username }}
+        run: |
+          set -euo pipefail
+          notes=$(mktemp)
+          cat > "$notes" <<EOF
+          ## Umbriel/umbrielfx XRING-O3 候选 rootfs（实验，不是 Arch-Niri 替代发布）
+
+          - 源提交：\`${GITHUB_SHA}\`
+          - 工作流运行：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          - 基础：Arch Linux ARM + Umbriel 1.1.0（发行版 umbrielfx 包）+ wlroots0.20 + xdg-desktop-portal-umbriel
+          - Mali：\`${MALI_STACK_VERSION}\`（与 Arch-Niri 同一套离线 bundle）
+          - 外层/调试宿主：暂装已验证 niri-anland；Umbriel 原生 Anland 后端尚未实现，首轮用于 nested 渲染器可行性验证
+          - 用户：\`${CUSTOM_USERNAME}\`，桌面开机自启：\`${{ inputs.desktop_autostart }}\`
+          - 归档：\`${ARCHIVE}\`
+          - SHA-256：\`${ARCHIVE_SHA256}\`
+
+          这是独立候选容器镜像，不覆盖设备上的 Arch-Niri 容器或 live rootfs。导入前校验 \`.sha256\` 并用 \`xz -t\` 检查归档。
+          EOF
+          mapfile -t assets < <(find . -maxdepth 1 -type f -name 'Arch-Umbriel-Droidspaces-rootfs-*.tar.xz*' -print | sort)
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" \
+              --prerelease --title "Umbriel/umbrielfx XRING-O3 rootfs candidates" --notes-file "$notes"
+          fi
