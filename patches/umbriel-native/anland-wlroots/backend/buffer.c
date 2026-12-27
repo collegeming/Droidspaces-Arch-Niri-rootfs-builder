@@ -94,7 +94,8 @@ bool anland_import_buffers(struct anland_backend *backend) {
 			backend->modifier = fb.modifier;
 		}
 		if (fb.width != backend->width || fb.height != backend->height ||
-				fb.stride == 0 || fb.format != format_code) {
+				fb.stride == 0 || fb.format != format_code ||
+				fb.modifier != backend->modifier) {
 			close(fb.fd);
 			goto out;
 		}
