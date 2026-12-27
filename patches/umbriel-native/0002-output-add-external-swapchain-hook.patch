@@ -2,11 +2,12 @@ diff --git a/include/wlr/interfaces/wlr_output.h b/include/wlr/interfaces/wlr_ou
 index 6da2c2c..9772ddf 100644
 --- a/include/wlr/interfaces/wlr_output.h
 +++ b/include/wlr/interfaces/wlr_output.h
-@@ -13,6 +13,8 @@
+@@ -13,6 +13,9 @@
  #include <wlr/backend.h>
  #include <wlr/types/wlr_output.h>
  
 +struct wlr_swapchain;
++struct wlr_drm_format;
 +
  /**
   * Output state fields that don't require backend support. Backends can ignore
