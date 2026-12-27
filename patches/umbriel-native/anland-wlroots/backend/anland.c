@@ -19,11 +19,17 @@ static void remove_sources(struct anland_backend *backend) {
 
 static void drop_session(struct anland_backend *backend) {
 	remove_sources(backend);
+	backend->session_lost = true;
+	anland_de_backend_drop_session(backend->de);
+	// Teardown publishes drop/release events. Drain them before retiring the
+	// imported buffers so wlroots sees the outcome and no release is lost.
+	anland_dispatch_scene(backend);
 	if (backend->output.active_commit != 0) {
+		uint32_t seq = backend->output.active_seq;
 		backend->output.active_commit = 0;
+		anland_send_frame_result(&backend->output, seq, false);
 	}
 	anland_drop_buffers(backend);
-	anland_de_backend_drop_session(backend->de);
 }
 
 void anland_arm_frame(struct anland_backend *backend) {
