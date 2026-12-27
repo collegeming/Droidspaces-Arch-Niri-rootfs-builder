@@ -158,8 +158,10 @@ static bool backend_start(struct wlr_backend *base) {
 		backend->reconnect_source =
 			wl_event_loop_add_timer(backend->loop, reconnect, backend);
 	}
-	backend->frame_timer =
-		wl_event_loop_add_timer(backend->loop, frame_tick, backend);
+	if (backend->frame_timer == NULL) {
+		backend->frame_timer =
+			wl_event_loop_add_timer(backend->loop, frame_tick, backend);
+	}
 	if (backend->reconnect_source == NULL || backend->frame_timer == NULL) {
 		return false;
 	}

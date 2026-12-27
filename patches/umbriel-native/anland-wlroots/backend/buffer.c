@@ -39,6 +39,14 @@ size_t anland_select_slot(void *data) {
 
 void anland_drop_buffers(struct anland_backend *backend) {
 	struct anland_output *output = &backend->output;
+	// The swapchain holds producer references to the old Anland target buffers.
+	// A reconnect with the same size/format would otherwise reuse these stale
+	// buffers because wlr_output_configure_primary_swapchain() only compares
+	// dimensions and format.
+	if (output->base.swapchain != NULL) {
+		wlr_swapchain_destroy(output->base.swapchain);
+		output->base.swapchain = NULL;
+	}
 	for (uint32_t i = 0; i < output->buffer_count; i++) {
 		struct anland_buffer *buffer = output->buffers[i];
 		if (buffer != NULL) {
