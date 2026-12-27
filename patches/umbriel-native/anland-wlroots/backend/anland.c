@@ -1,6 +1,7 @@
 #include "internal.h"
 
 #include <wlr/backend/anland.h>
+#include <unistd.h>
 
 static void remove_sources(struct anland_backend *backend) {
 	if (backend->scene_source != NULL) {
@@ -314,7 +315,15 @@ struct wlr_backend *wlr_anland_backend_create(struct wl_event_loop *loop,
 		goto fail;
 	}
 	backend->device = anland_de_backend_device(backend->de);
-	if (anland_de_backend_reconnect(backend->de) != 0) {
+	bool connected = false;
+	for (int attempt = 0; attempt < 20; attempt++) {
+		if (anland_de_backend_reconnect(backend->de) == 0) {
+			connected = true;
+			break;
+		}
+		usleep(100 * 1000);
+	}
+	if (!connected) {
 		wlr_log(WLR_ERROR, "anland: initial connect failed at %s",
 			backend->socket_path);
 		goto fail;
