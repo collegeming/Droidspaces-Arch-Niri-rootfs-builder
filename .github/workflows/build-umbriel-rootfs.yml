@@ -24,6 +24,11 @@ on:
         required: true
         type: boolean
         default: true
+      apply_preferences:
+        description: 应用原 niri 版的通用偏好（字体/GTK/kitty/fish/输入法/Noctalia 等；Umbriel 专用 TOML 另行处理）
+        required: true
+        type: boolean
+        default: true
       publish_release:
         description: 将候选归档发布为 prerelease（不替换 Arch-Niri）
         required: true
@@ -44,7 +49,7 @@ env:
   MALI_STACK_BUNDLE_SHA256: b628b688ccd287a4d7c953c4ae93743b9a79d4e0e6f1cdaac15a2f7e047d3e06
   OUTPUT_SCALE: "2"
   OUTPUT_MODE: native
-  APPLY_PREFERENCES: "false"
+  APPLY_PREFERENCES: ${{ inputs.apply_preferences }}
 
 jobs:
   build:
@@ -81,6 +86,7 @@ jobs:
           DESKTOP_AUTOSTART: ${{ inputs.desktop_autostart }}
           ENABLE_FCITX5: ${{ inputs.enable_fcitx5 }}
           IMAGE_VERSION: ${{ inputs.image_version }}
+          APPLY_PREFERENCES: ${{ inputs.apply_preferences }}
         run: |
           set -euo pipefail
           chmod +x build_rootfs-native.sh scripts/desktops/umbriel.sh

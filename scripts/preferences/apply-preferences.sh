@@ -555,6 +555,15 @@ desktop_is_niri() {
     have_bin niri
 }
 
+desktop_is_umbriel() {
+    du_marker=$ROOT/etc/droidspaces-desktop.conf
+    if [ -r "$du_marker" ]; then
+        du_desktop=$(sed -n 's/^DESKTOP=//p' "$du_marker" | head -n1)
+        [ "$du_desktop" = umbriel ] && return 0
+    fi
+    return 1
+}
+
 desktop_present() {
     dp_marker=$ROOT/etc/droidspaces-desktop.conf
     if [ -r "$dp_marker" ]; then
@@ -1907,6 +1916,10 @@ step_noctalia() {
 
 # 12) niri 不读 XDG autostart：追加标记块保证 fcitx5 自启动。
 step_niri_ime_autostart() {
+    if desktop_is_umbriel; then
+        skip_step "Umbriel 使用自己的 TOML autostart，不修改 niri KDL"
+        return 2
+    fi
     if [ -z "$USER_HOME" ]; then
         skip_step "未找到普通用户"
         return 2
@@ -3023,6 +3036,10 @@ niri_inject_binds() {
 }
 
 step_niri_extra() {
+    if desktop_is_umbriel; then
+        skip_step "Umbriel 不套用 niri KDL 的窗规/键位；通用偏好已应用"
+        return 2
+    fi
     if [ -z "$USER_HOME" ]; then
         skip_step "未找到普通用户"
         return 2
