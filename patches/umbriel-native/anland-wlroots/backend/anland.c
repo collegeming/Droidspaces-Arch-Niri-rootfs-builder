@@ -303,8 +303,22 @@ struct wlr_backend *wlr_anland_backend_create(struct wl_event_loop *loop,
 	}
 	backend->device = anland_de_backend_device(backend->de);
 
-	anland_device_output_t info;
-	if (anland_device_get_outputs(backend->device, &info, 1) != 1) {
+	anland_device_output_t info = {0};
+	bool have_output = false;
+	for (int attempt = 0; attempt < 20; attempt++) {
+		if (anland_device_get_outputs(backend->device, &info, 1) == 1 &&
+				info.width != 0 && info.height != 0 && info.format != 0) {
+			have_output = true;
+			break;
+		}
+		if (anland_de_backend_pump(backend->de, 100) < 0 &&
+				!anland_device_is_connected(backend->device)) {
+			break;
+		}
+	}
+	if (!have_output) {
+		wlr_log(WLR_ERROR, "anland: no usable output description at %s",
+			backend->socket_path);
 		goto fail;
 	}
 	backend->width = info.width;
