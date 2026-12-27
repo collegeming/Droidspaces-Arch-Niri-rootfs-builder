@@ -214,7 +214,7 @@ jobs:
           ldd "$BIN" | tee umbriel-ldd.txt
           grep -q "$PWD/wlroots-prefix/lib/libwlroots-0.20.so" umbriel-ldd.txt
           readelf -d "$BIN" | grep -E 'NEEDED|RPATH|RUNPATH' | tee umbriel-readelf.txt
-          grep -o 'backend_manager\.cpp[^}]*' build-umbriel/compile_commands.json \
+          grep 'backend_manager\.cpp' build-umbriel/compile_commands.json \
             | grep -o -- '-DUMBRIEL_HAS_ANLAND_BACKEND=[01]' | sort -u | tee umbriel-anland-define.txt
           grep -q 'DUMBRIEL_HAS_ANLAND_BACKEND=1' umbriel-anland-define.txt
           strings "$BIN" | grep -F 'using native Anland output backend' > umbriel-anland-string.txt || true
