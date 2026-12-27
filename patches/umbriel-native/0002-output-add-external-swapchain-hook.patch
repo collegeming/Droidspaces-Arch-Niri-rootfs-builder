@@ -71,6 +71,7 @@ index d91d5f5..98c2802 100644
 +#include <wlr/interfaces/wlr_output.h>
  #include <wlr/backend.h>
  #include <wlr/render/allocator.h>
+ #include <wlr/render/swapchain.h>
 @@ -86,6 +87,21 @@ static struct wlr_swapchain *manager_output_get_swapchain(
  		return manager_output->new_swapchain;
  	}
