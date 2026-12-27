@@ -64,7 +64,6 @@ bool anland_import_buffers(struct anland_backend *backend) {
 	}
 
 	const uint32_t count = target.count;
-	struct wlr_buffer *buffers[ANLAND_DEVICE_MAX_BUFS] = {0};
 	struct wlr_drm_format_set formats = {0};
 	uint32_t format_code = 0;
 	bool ok = false;
@@ -108,7 +107,6 @@ bool anland_import_buffers(struct anland_backend *backend) {
 		};
 		wlr_buffer_init(&buffer->base, &buffer_impl, fb.width, fb.height);
 		output->buffers[i] = buffer;
-		buffers[i] = &buffer->base;
 		if (!wlr_drm_format_set_add(&formats, fb.format, fb.modifier)) {
 			goto out;
 		}
