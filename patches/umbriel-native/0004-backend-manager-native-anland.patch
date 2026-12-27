@@ -23,18 +23,20 @@
  # skip it (auto) or fail (enabled).
 --- a/src/server/backend_manager.cpp
 +++ b/src/server/backend_manager.cpp
-@@ -4,6 +4,10 @@
+@@ -4,6 +4,12 @@
  #include "server/drm_policy.h"
  #include "wlr.h"
  
 +#if UMBRIEL_HAS_ANLAND_BACKEND
++extern "C" {
 +#include <wlr/backend/anland.h>
++}
 +#endif
 +
  #include <cstdlib>
  #include <functional>
  #include <memory>
-@@ -232,6 +236,22 @@
+@@ -232,6 +238,22 @@
  
      [[nodiscard]] bool initializeBackend() {
        const char* configuredBackends = std::getenv("WLR_BACKENDS");
@@ -57,7 +59,7 @@
        const DrmBackendEnvironment environment = resolveDrmBackendEnvironment(
            configuredBackends == nullptr ? std::nullopt : std::optional<std::string_view>(configuredBackends),
            std::getenv("WAYLAND_DISPLAY") != nullptr, std::getenv("WAYLAND_SOCKET") != nullptr,
-@@ -332,6 +352,7 @@
+@@ -332,6 +354,7 @@
      wl_display* m_display = nullptr;
      Config::Drm m_config;
      bool m_policyActive = false;
