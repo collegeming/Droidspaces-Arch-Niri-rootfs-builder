@@ -211,7 +211,7 @@ static bool output_commit(struct wlr_output *base,
 	if (ioctl(buffer->attrs.fd[0], DMA_BUF_IOCTL_EXPORT_SYNC_FILE, &sync) < 0) {
 		if (errno != ENOTTY && errno != EINVAL && errno != ENOSYS &&
 				errno != EOPNOTSUPP) {
-			backend->session_lost = true;
+			anland_mark_session_lost(backend);
 			return false;
 		}
 		sync.fd = -1;
@@ -240,7 +240,7 @@ static bool output_commit(struct wlr_output *base,
 	wlr_buffer_lock(&buffer->base);
 	if (anland_de_backend_present(backend->de) != 0) {
 		output->active_commit = 0;
-		backend->session_lost = true;
+		anland_mark_session_lost(backend);
 		return false;
 	}
 	return true;

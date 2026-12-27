@@ -33,6 +33,14 @@ void anland_arm_frame(struct anland_backend *backend) {
 	}
 }
 
+void anland_mark_session_lost(struct anland_backend *backend) {
+	backend->session_lost = true;
+	if (!backend->destroying && backend->reconnect_source != NULL) {
+		wl_event_source_timer_update(backend->reconnect_source,
+			ANLAND_RECONNECT_MS);
+	}
+}
+
 static int frame_tick(void *data) {
 	struct anland_backend *backend = data;
 	struct anland_output *output = &backend->output;
