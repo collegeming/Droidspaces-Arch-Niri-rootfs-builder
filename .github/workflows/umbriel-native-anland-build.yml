@@ -67,7 +67,7 @@ jobs:
           pacman -Syu --noconfirm
           pacman -S --noconfirm --needed base-devel git ca-certificates python \
             meson ninja cmake pkgconf wayland wayland-protocols libdrm \
-            libxkbcommon pixman libffi libexpat libxml2 bison flex pipewire
+            libxkbcommon pixman libffi expat libxml2 bison flex pipewire
           meson --version
           ninja --version
           cmake --version | head -1
