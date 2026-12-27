@@ -54,7 +54,7 @@ jobs:
           set -euo pipefail
           mkdir -p _src
           chmod -R a+rwX _src
-          docker run --rm --platform linux/arm64 \
+          docker run --rm -i --platform linux/arm64 \
             -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
             -e WLR_REPO -e WLR_TAG -e WLR_COMMIT \
             -e UMBRIEL_REPO -e UMBRIEL_TAG -e UMBRIEL_COMMIT \
