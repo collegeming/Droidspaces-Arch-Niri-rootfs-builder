@@ -28,17 +28,11 @@ on:
         required: true
         type: boolean
         default: true
-      release_tag:
-        description: 候选滚动 release 标签
-        required: true
-        type: string
-        default: umbriel-rootfs-candidates
-
 permissions:
   contents: write
 
 concurrency:
-  group: build-umbriel-rootfs-${{ inputs.release_tag }}
+  group: build-umbriel-rootfs-${{ inputs.image_version }}
   cancel-in-progress: false
 
 env:
@@ -130,7 +124,10 @@ jobs:
         if: ${{ inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          # Releases are immutable after creation. Every candidate version gets
+          # its own prerelease tag; re-running an existing image_version fails
+          # instead of trying to clobber an immutable asset.
+          RELEASE_TAG: umbriel-rootfs-${{ inputs.image_version }}
           IMAGE_VERSION: ${{ inputs.image_version }}
           CUSTOM_USERNAME: ${{ inputs.custom_username }}
         run: |

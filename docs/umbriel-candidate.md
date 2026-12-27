@@ -21,13 +21,14 @@ gh workflow run build-umbriel-rootfs.yml \
   -f custom_username=colle \
   -f desktop_autostart=true \
   -f enable_fcitx5=true \
-  -f publish_release=true \
-  -f release_tag=umbriel-rootfs-candidates
+  -f publish_release=true
 ```
 
-工作流在 `ubuntu-24.04-arm` 上以 `Arch.Dockerfile` 原生构建；Mali 栈固定为 `2026.11.12-v1` 及其发布摘要，输出 `Arch-Umbriel-Droidspaces-rootfs-aarch64-<version>.tar.xz`，校验 `xz -t` 与 SHA-256 后上传 artifact，并可发布 `umbriel-rootfs-candidates` prerelease。构建不触碰 `Arch-Niri` 的发布资产，也不在设备上执行导入。
+工作流在 `ubuntu-24.04-arm` 上以 `Arch.Dockerfile` 原生构建；Mali 栈固定为 `2026.11.12-v1` 及其发布摘要，输出 `Arch-Umbriel-Droidspaces-rootfs-aarch64-<version>.tar.xz`，校验 `xz -t` 与 SHA-256 后上传 artifact。发布时每个 `image_version` 使用独立 prerelease 标签 `umbriel-rootfs-<version>`，因为已发布 Release 的资产不可覆盖；同一版本重复发布会失败。构建不触碰 `Arch-Niri` 的发布资产，也不在设备上执行导入。
 
 已验证的构建运行：[52062218012](https://github.com/collegeming/Droidspaces-Arch-Niri-rootfs-builder/actions/runs/52062218012)，产出归档 1,027,686,568 字节，SHA-256 `1b752a0c4885501e781dd7992b6f5573b926ecd38cce23e3e69846e4e5a68b9c`。
+
+含 P0 自动 nested 脚本的构建运行：[52065615885](https://github.com/collegeming/Droidspaces-Arch-Niri-rootfs-builder/actions/runs/52065615885) 的构建与 artifact 上传成功，产物 `Arch-Umbriel-Droidspaces-rootfs-aarch64-umbriel-p0-20261227.tar.xz`，SHA-256 `37769b29d05b7db78167137da03625ac596a2d96e0f2b0822ca848c8a0f24715`；artifact `Arch-Umbriel-rootfs-umbriel-p0-20261227`（id `17958997148`，zip 1,028,105,237 字节，2026-12-30 06:09 UTC 过期）。该次运行的发布步骤因向已有不可变 prerelease 上传资产返回 HTTP 422 失败；随后 workflow 改为按版本创建独立标签，尚未重新跑一轮发布验证。
 
 ## P0 nested 调试结论
 
