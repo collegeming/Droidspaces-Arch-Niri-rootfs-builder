@@ -131,13 +131,14 @@ static int reconnect(void *data) {
 		goto retry;
 	}
 	if (anland_de_backend_reconnect(backend->de) != 0) {
-		anland_dispatch_scene(backend);
 		goto retry;
 	}
-	anland_dispatch_scene(backend);
 
 	anland_device_output_t info;
-	if (anland_de_backend_get_output(backend->de, &info) != 0) {
+	// Read the device directly. Dispatching here would consume the first
+	// RENDER_TARGET_READY while session_lost is still true, and reconnect() has
+	// already pumped any pending buffer-ready signal.
+	if (anland_device_get_outputs(backend->device, &info, 1) != 1) {
 		goto unusable;
 	}
 	backend->width = info.width;
