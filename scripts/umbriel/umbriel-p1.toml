@@ -5,5 +5,14 @@
 show_cheatsheet = false
 autostart = ["/usr/local/bin/umbriel-nested-shell"]
 
+# P1 presentation workaround while native Anland buffers are not available:
+# clients rendered through Zink/MaliBridge dmabufs are not imported by the
+# nested Umbriel. Software llvmpipe clients present via wl_shm and are visible.
+# This table is inherited by applications spawned from Umbriel/Noctalia.
+[environment]
+LIBGL_ALWAYS_SOFTWARE = "1"
+GALLIUM_DRIVER = "llvmpipe"
+MESA_LOADER_DRIVER_OVERRIDE = "llvmpipe"
+
 [appearance.blur]
 radius = 3
