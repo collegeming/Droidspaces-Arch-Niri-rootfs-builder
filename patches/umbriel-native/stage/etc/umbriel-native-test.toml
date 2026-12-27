@@ -1,0 +1,15 @@
+# Staging-only configuration for the native Anland output test.
+# The terminal runs on llvmpipe so its wl_shm buffer is visible without
+# depending on GPU client dmabuf import. The compositor itself still uses
+# the distribution Mesa zink -> MaliBridge renderer.
+[general]
+show_cheatsheet = false
+autostart = ["/usr/bin/kitty"]
+
+[appearance.blur]
+radius = 3
+
+[environment]
+LIBGL_ALWAYS_SOFTWARE = "1"
+GALLIUM_DRIVER = "llvmpipe"
+MESA_LOADER_DRIVER_OVERRIDE = "llvmpipe"

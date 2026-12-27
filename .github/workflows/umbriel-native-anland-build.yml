@@ -245,6 +245,40 @@ jobs:
           trap - EXIT
           sudo chown -R "$(id -u):$(id -g)" _src
 
+      - name: Assemble staging bundle
+        run: |
+          set -euo pipefail
+          STAGE="_src/umbriel-native-stage-${GITHUB_RUN_ID}"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/bin" "$STAGE/lib" "$STAGE/tools" "$STAGE/etc"
+          install -m 0755 _src/umbriel-bin "$STAGE/bin/umbriel"
+          install -m 0755 _src/egl-device-probe "$STAGE/bin/egl-device-probe"
+          install -m 0755 _src/build-wlroots/libwlroots-0.20.so "$STAGE/lib/libwlroots-0.20.so"
+          install -m 0755 _src/anland-prefix/lib/libdisplay_producer.so "$STAGE/lib/libdisplay_producer.so"
+          install -m 0755 patches/umbriel-native/stage/tools/native-stage-run.sh "$STAGE/tools/native-stage-run.sh"
+          install -m 0755 patches/umbriel-native/stage/tools/native-stage-probe.sh "$STAGE/tools/native-stage-probe.sh"
+          install -m 0644 patches/umbriel-native/stage/etc/umbriel-native-test.toml "$STAGE/etc/umbriel-native-test.toml"
+          bash -n "$STAGE/tools/native-stage-run.sh"
+          bash -n "$STAGE/tools/native-stage-probe.sh"
+          (
+            cd "$STAGE"
+            sha256sum \
+              bin/umbriel bin/egl-device-probe \
+              lib/libwlroots-0.20.so lib/libdisplay_producer.so \
+              tools/native-stage-run.sh tools/native-stage-probe.sh \
+              etc/umbriel-native-test.toml > SHA256SUMS
+          )
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+            -czf "_src/umbriel-native-stage-${GITHUB_RUN_ID}.tar.gz" \
+            -C _src "umbriel-native-stage-${GITHUB_RUN_ID}"
+          (
+            cd _src
+            sha256sum "umbriel-native-stage-${GITHUB_RUN_ID}.tar.gz" \
+              > "umbriel-native-stage-${GITHUB_RUN_ID}.tar.gz.sha256"
+          )
+          tar -tzf "_src/umbriel-native-stage-${GITHUB_RUN_ID}.tar.gz" \
+            | grep -q "umbriel-native-stage-${GITHUB_RUN_ID}/bin/umbriel"
+
       - name: Upload build logs and artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -276,5 +310,7 @@ jobs:
             _src/wlroots.head
             _src/umbriel.head
             _src/anland.head
+            _src/umbriel-native-stage-${{ github.run_id }}.tar.gz
+            _src/umbriel-native-stage-${{ github.run_id }}.tar.gz.sha256
           if-no-files-found: warn
-          retention-days: 3
+          retention-days: 14
