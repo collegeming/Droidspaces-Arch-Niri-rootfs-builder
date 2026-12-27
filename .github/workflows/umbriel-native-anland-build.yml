@@ -89,10 +89,11 @@ jobs:
           echo '::endgroup::'
 
           echo '::group::Build Anland libdisplay_producer (5.24)'
-          cmake -S anland/libdisplay_producer -B build-display-producer \
+          cmake -S anland -B build-display-producer \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$PWD/anland-prefix" \
-            -DCMAKE_INSTALL_LIBDIR=lib
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DBUILD_TESTING=OFF
           cmake --build build-display-producer --target display_producer \
             --parallel "$(nproc)"
           cmake --install build-display-producer
