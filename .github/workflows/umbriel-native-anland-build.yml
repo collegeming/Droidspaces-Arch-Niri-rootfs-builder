@@ -2,9 +2,9 @@
 # Manual, offline-release CI for the native Anland output investigation.
 #
 # Scope: compile patched wlroots 0.20.3 + the in-tree Anland output backend on
-# an Ubuntu 24.04 arm64 runner, verify exported symbols, and confirm that the
-# Umbriel v1.1.0 backend_manager patch applies. No release, no publish, no
-# deployment, no device interaction.
+# an arm64 runner inside an Arch Linux ARM64 container, verify exported
+# symbols, and confirm that the Umbriel v1.1.0 backend_manager patch applies.
+# No release, no publish, no deployment, no device interaction.
 name: umbriel-native-anland-build (manual)
 
 on:
@@ -30,16 +30,16 @@ env:
 
 jobs:
   build-wlroots-anland:
-    name: Build patched wlroots 0.20.3 + Anland backend (arm64)
+    name: Build patched wlroots 0.20.3 + Anland backend (Arch arm64)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout CI definitions
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Show inputs and tool versions
+      - name: Show runner and pins
         run: |
           set -euo pipefail
           uname -a
@@ -49,24 +49,34 @@ jobs:
           echo "anland=$ANLAND_TAG@$ANLAND_COMMIT"
           ls -la patches/umbriel-native
 
-      - name: Install build dependencies
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            build-essential ninja-build meson pkg-config cmake git ca-certificates \
-            libwayland-dev libwayland-bin libdrm-dev libxkbcommon-dev libpixman-1-dev \
-            libffi-dev libexpat1-dev libxml2-dev bison flex libxml2-utils \
-            libpipewire-0.3-dev
-          meson --version
-          ninja --version
-          cmake --version | head -1
-
-      - name: Checkout pinned sources
+      - name: Build inside Arch Linux ARM64 container
         run: |
           set -euo pipefail
           mkdir -p _src
+          chmod -R a+rwX _src
+          docker run --rm --platform linux/arm64 \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            -e WLR_REPO -e WLR_TAG -e WLR_COMMIT \
+            -e UMBRIEL_REPO -e UMBRIEL_TAG -e UMBRIEL_COMMIT \
+            -e ANLAND_REPO -e ANLAND_TAG -e ANLAND_COMMIT \
+            ogarcia/archlinux:latest bash -s <<'UMBRIEL_NATIVE_BUILD'
+          set -euo pipefail
+          [[ "$(uname -m)" == aarch64 ]] || { echo 'Native aarch64 container required' >&2; exit 1; }
+
+          echo '::group::Install Arch ARM64 build dependencies'
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed base-devel git ca-certificates python \
+            meson ninja cmake pkgconf wayland wayland-protocols libdrm \
+            libxkbcommon pixman libffi libexpat libxml2 bison flex pipewire
+          meson --version
+          ninja --version
+          cmake --version | head -1
+          echo '::endgroup::'
+
+          mkdir -p _src
           cd _src
+
+          echo '::group::Checkout pinned sources'
           git clone --depth 1 --branch "$WLR_TAG" "$WLR_REPO" wlroots
           test "$(git -C wlroots rev-parse HEAD)" = "$WLR_COMMIT"
           git clone --depth 1 --branch "$UMBRIEL_TAG" "$UMBRIEL_REPO" umbriel
@@ -76,78 +86,71 @@ jobs:
           git -C wlroots rev-parse HEAD > wlroots.head
           git -C umbriel rev-parse HEAD > umbriel.head
           git -C anland rev-parse HEAD > anland.head
+          echo '::endgroup::'
 
-      - name: Build Anland libdisplay_producer (pinned 5.24)
-        run: |
-          set -euo pipefail
-          cmake -S _src/anland/libdisplay_producer -B _src/build-display-producer \
+          echo '::group::Build Anland libdisplay_producer (5.24)'
+          cmake -S anland/libdisplay_producer -B build-display-producer \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="$PWD/_src/anland-prefix" \
+            -DCMAKE_INSTALL_PREFIX="$PWD/anland-prefix" \
             -DCMAKE_INSTALL_LIBDIR=lib
-          cmake --build _src/build-display-producer --target display_producer \
+          cmake --build build-display-producer --target display_producer \
             --parallel "$(nproc)"
-          cmake --install _src/build-display-producer
-          test -f _src/anland-prefix/lib/pkgconfig/display-producer.pc
+          cmake --install build-display-producer
+          test -f anland-prefix/lib/pkgconfig/display-producer.pc
+          echo '::endgroup::'
 
-      - name: Apply wlroots patches and copy Anland backend sources
-        run: |
-          set -euo pipefail
-          cd _src/wlroots
-          for p in "$GITHUB_WORKSPACE"/patches/umbriel-native/000[1-3]-*.patch; do
+          echo '::group::Apply wlroots and Umbriel patches'
+          cd /workspace/_src/wlroots
+          for p in /workspace/patches/umbriel-native/000[1-3]-*.patch; do
             echo "applying $p"
             git apply --verbose "$p"
           done
           mkdir -p backend/anland
-          cp "$GITHUB_WORKSPACE"/patches/umbriel-native/anland-wlroots/backend/*.c backend/anland/
-          cp "$GITHUB_WORKSPACE"/patches/umbriel-native/anland-wlroots/backend/internal.h backend/anland/
-          cp "$GITHUB_WORKSPACE"/patches/umbriel-native/anland-wlroots/include/wlr/backend/anland.h \
+          cp /workspace/patches/umbriel-native/anland-wlroots/backend/*.c backend/anland/
+          cp /workspace/patches/umbriel-native/anland-wlroots/backend/internal.h backend/anland/
+          cp /workspace/patches/umbriel-native/anland-wlroots/include/wlr/backend/anland.h \
             include/wlr/backend/anland.h
-          test -f backend/anland/anland.c
-          test -f include/wlr/backend/anland.h
 
-      - name: Apply Umbriel backend_manager patch (v1.1.0, apply-check only)
-        run: |
-          set -euo pipefail
-          cd _src/umbriel
-          PATCH="$GITHUB_WORKSPACE/patches/umbriel-native/0004-backend-manager-native-anland.patch"
+          cd /workspace/_src/umbriel
+          PATCH="/workspace/patches/umbriel-native/0004-backend-manager-native-anland.patch"
           git apply --check "$PATCH"
           git apply --stat "$PATCH" | tee ../umbriel-apply.log
           git apply "$PATCH"
           grep -n "UMBRIEL_ANLAND_SOCKET" src/server/backend_manager.cpp | tee -a ../umbriel-apply.log
-          echo "NOTE: full Umbriel compile is NOT part of this job (its full dependency set is not installed here)." >> ../umbriel-apply.log
+          echo "NOTE: full Umbriel compile is NOT part of this job (wlroots/native backend is compiled first)." >> ../umbriel-apply.log
+          cd /workspace/_src
+          echo '::endgroup::'
 
-      - name: "Configure wlroots (minimal: core + Anland backend only)"
-        run: |
-          set -euo pipefail
-          export PKG_CONFIG_PATH="$PWD/_src/anland-prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-          export LD_LIBRARY_PATH="$PWD/_src/anland-prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-          meson setup _src/build-wlroots _src/wlroots \
-            --prefix="$PWD/_src/wlroots-prefix" \
+          export PKG_CONFIG_PATH="$PWD/anland-prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+          export LD_LIBRARY_PATH="$PWD/anland-prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+          echo '::group::Configure wlroots core + Anland backend'
+          meson setup build-wlroots wlroots \
+            --prefix="$PWD/wlroots-prefix" \
             -Dauto_features=disabled \
             -Dexamples=false \
             -Dsession=disabled \
             -Dxwayland=disabled \
             -Dcolor-management=disabled \
-            -Dlibliftoff=disabled 2>&1 | tee _src/meson-setup.log
+            -Dlibliftoff=disabled 2>&1 | tee meson-setup.log
+          echo '::endgroup::'
 
-      - name: Compile wlroots + Anland backend
-        run: |
-          set -euo pipefail
-          export PKG_CONFIG_PATH="$PWD/_src/anland-prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-          export LD_LIBRARY_PATH="$PWD/_src/anland-prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-          meson compile -C _src/build-wlroots --verbose 2>&1 | tee _src/build-wlroots.log
+          echo '::group::Compile wlroots + Anland backend'
+          meson compile -C build-wlroots --verbose 2>&1 | tee build-wlroots.log
+          echo '::endgroup::'
 
-      - name: Verify built library and exported symbols
-        run: |
-          set -euo pipefail
-          LIB=$(find _src/build-wlroots -maxdepth 1 -name 'libwlroots-0.20.so' | head -1)
+          echo '::group::Verify library and exported symbols'
+          LIB=$(find build-wlroots -maxdepth 1 -name 'libwlroots-0.20.so' | head -1)
           test -n "$LIB"
           echo "lib=$LIB"
-          nm -D --defined-only "$LIB" | grep -E ' (wlr_anland_backend_create|wlr_swapchain_create_external)$' | tee _src/symbols.txt
-          grep -q ' wlr_anland_backend_create$' _src/symbols.txt
-          grep -q ' wlr_swapchain_create_external$' _src/symbols.txt
-          meson install -C _src/build-wlroots
-          ls -la _src/wlroots-prefix
+          nm -D --defined-only "$LIB" | grep -E ' (wlr_anland_backend_create|wlr_swapchain_create_external)$' | tee symbols.txt
+          grep -q ' wlr_anland_backend_create$' symbols.txt
+          grep -q ' wlr_swapchain_create_external$' symbols.txt
+          meson install -C build-wlroots
+          ls -la wlroots-prefix
+          echo '::endgroup::'
+          UMBRIEL_NATIVE_BUILD
+          sudo chown -R "$(id -u):$(id -g)" _src
 
       - name: Upload build logs and artifacts
         if: always()
