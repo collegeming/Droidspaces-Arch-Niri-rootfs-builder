@@ -7,7 +7,8 @@ on:
         description: 候选版本标签（写入归档文件名）
         required: true
         type: string
-        default: umbriel-p1-20261227
+        # Releases are immutable: use a fresh image_version for each published run.
+        default: umbriel-p1-20261227-r3
       custom_username:
         description: 桌面用户（uid 1000）
         required: true

@@ -1,5 +1,9 @@
 # Umbriel/umbrielfx 候选 rootfs（XRING-O3）
 
+> 每次 `publish_release=true` 使用新的 `image_version`；工作流按版本创建独立的
+> `umbriel-rootfs-<version>` prerelease，已有标签资产不可覆盖。已验收的修正版为
+> `umbriel-p1-20261227-r2`（提交 `8972cf3`）。
+
 本候选用于验证 Umbriel 能否在 MiPad9PM（M367FC / Mali-G2-Ultra-NX）容器中运行。它不替换默认发布的 `Arch-Niri`，也不改变现有设备容器。
 
 ## 当前可构建内容
