@@ -7,7 +7,7 @@
 - 桌面 slug：`Umbriel`（内部 `umbriel`）；仅 `Arch`，显示后端沿用 `anland-wayland` 作为设备能力标记。
 - 外层宿主：暂装已验证的 `niri-anland`；Umbriel 自身目前没有 Anland 输出后端，不能直接替代 `niri-anland` 作为外层合成器。
 - Umbriel 运行时：发行版 `umbriel 1.1.0`（内置 `umbrielfx`）、`wlroots0.20`、`xdg-desktop-portal-umbriel`、`strace`、`gcc/binutils`（仅用于构建镜像时编译私有兼容 shim），与 Arch-Niri 相同的 XRING-O3 Mali 栈、Noctalia、PipeWire、fcitx5 等基础包。
-- 候选会话配置：`/etc/droidspaces-desktop.conf` 为 `DESKTOP=umbriel, DISPLAY_BACKEND=anland-wayland`；候选 workflow 默认 `desktop_autostart=true`。`desktop-session` 启动外层 niri-anland，并由 `umbriel-p0-session` 等到外层 socket 真正可连接后自动启动一个 nested Umbriel。该 P0 不直接替代外层 niri，失败时可回到普通 niri 候选。
+- 候选会话配置：`/etc/droidspaces-desktop.conf` 为 `DESKTOP=umbriel, DISPLAY_BACKEND=anland-wayland`；候选 workflow 默认 `desktop_autostart=true`。`desktop-session` 启动外层 niri-anland，并由 `umbriel-p0-session` 等到外层 socket 真正可连接后自动启动一个 nested Umbriel。P1 默认让外层 niri 不启动 Noctalia，并用 `window-rule` 把 nested `wlroots` 的 `WL-1` 全屏；Noctalia 由 `umbriel-p1.toml` 的 `autostart` 作为 Umbriel 内层客户端启动。Umbriel 目前仍不是原生 Anland 输出后端，失败时可回到普通 niri 候选。
 
 ## 触发构建
 
@@ -17,7 +17,7 @@
 gh workflow run build-umbriel-rootfs.yml \
   -R collegeming/Droidspaces-Arch-Niri-rootfs-builder \
   --ref feat/umbriel-rootfs \
-  -f image_version=umbriel-p0-20261227 \
+  -f image_version=umbriel-p1-20261227 \
   -f custom_username=colle \
   -f desktop_autostart=true \
   -f enable_fcitx5=true \
@@ -28,7 +28,9 @@ gh workflow run build-umbriel-rootfs.yml \
 
 已验证的构建运行：[52062218012](https://github.com/collegeming/Droidspaces-Arch-Niri-rootfs-builder/actions/runs/52062218012)，产出归档 1,027,686,568 字节，SHA-256 `1b752a0c4885501e781dd7992b6f5573b926ecd38cce23e3e69846e4e5a68b9c`。
 
-含 P0 自动 nested 脚本的构建运行：[52065615885](https://github.com/collegeming/Droidspaces-Arch-Niri-rootfs-builder/actions/runs/52065615885) 的构建与 artifact 上传成功，产物 `Arch-Umbriel-Droidspaces-rootfs-aarch64-umbriel-p0-20261227.tar.xz`，SHA-256 `37769b29d05b7db78167137da03625ac596a2d96e0f2b0822ca848c8a0f24715`；artifact `Arch-Umbriel-rootfs-umbriel-p0-20261227`（id `17958997148`，zip 1,028,105,237 字节，2026-12-30 06:09 UTC 过期）。该次运行的发布步骤因向已有不可变 prerelease 上传资产返回 HTTP 422 失败；随后 workflow 改为按版本创建独立标签，尚未重新跑一轮发布验证。
+含 P0 自动 nested 脚本的构建运行：[52065615885](https://github.com/collegeming/Droidspaces-Arch-Niri-rootfs-builder/actions/runs/52065615885) 的构建与 artifact 上传成功，产物 `Arch-Umbriel-Droidspaces-rootfs-aarch64-umbriel-p0-20261227.tar.xz`，SHA-256 `37769b29d05b7db78167137da03625ac596a2d96e0f2b0822ca848c8a0f24715`；artifact `Arch-Umbriel-rootfs-umbriel-p0-20261227`（id `17958997148`，zip 1,028,105,237 字节，2026-12-30 06:09 UTC 过期）。该次运行的发布步骤因向已有不可变 prerelease 上传资产返回 HTTP 422 失败；提交 `116204c` 改为按版本创建独立标签后，run [52068808820](https://github.com/collegeming/Droidspaces-Arch-Niri-rootfs-builder/actions/runs/52068808820) 构建、上传与发布全部成功，prerelease 为 `umbriel-rootfs-umbriel-p0-20261227-r2`。
+
+P1 提交 `651d3cd` 增加内层 Noctalia、外层全屏与记录 PID 的重启清理；对应构建为 run [52071257959](https://github.com/collegeming/Droidspaces-Arch-Niri-rootfs-builder/actions/runs/52071257959)，默认 `image_version=umbriel-p1-20261227`。
 
 ## P0 nested 调试结论
 
@@ -39,5 +41,6 @@ gh workflow run build-umbriel-rootfs.yml \
 3. 用临时 LD_PRELOAD 探测 shim 让 `drmGetNodeTypeFromFd` 把 card0 视为 render 节点（类型 2），配合 `WLR_RENDERER_ALLOW_SOFTWARE=1` 与发行版 Mesa zink + MaliBridge format ICD，可创建 `zink Vulkan 1.4(Mali-G2-Ultra-NX MC16)` 渲染器并运行 nested Wayland 会话。
 4. `umbriel outputs` 报告 `WL-1` enabled/focused；`umbriel windows` 看到 kitty 窗口；`mbctl` 同时看到外层 niri/Noctalia、umbriel 与 kitty 客户端；真实设备截图已保存工作区证据。
 5. 上述调试已收敛到镜像内脚本：`scripts/umbriel/umbriel-nested.sh` 仅给 nested Umbriel 进程设环境与私有 `LD_PRELOAD`，`scripts/umbriel/umbriel-p0-session.sh` 在外层会话中就绪后启动它；shim 源在 `scripts/umbriel/card0-render-node.c`。设备候选容器用 `start-desktop-session` 新脚本与 `DESKTOP=umbriel` 实测服务 active/running、外层 niri 与 nested Umbriel 同存，nested 输出 `wayland-0`、Xwayland `:1`，Mali 渲染器及 FX shader 成功；`umbriel windows` 可列 kitty，`mbctl` 同时计到外层 niri/Noctalia、Umbriel 和 kitty。等待外层 socket 时同时做真实连接探测并清理非外层 stale socket，避免重启时误连旧 inode。
+6. P1 的 `umbriel-nested-shell` 由 nested Umbriel autostart 拉起 Noctalia；设备实测内外层角色正确：外层 niri IPC 仅见 `app_id=wlroots,title="wlroots - WL-1"`，`tile_size/window_size=1704×1136`，内层 `umbriel outputs` 为 `WL-1 Enabled/Focused`，`mbctl` 只计外层 niri、nested Umbriel、内层 Noctalia 3 个客户端。`umbriel-p0-session` 与 shell 分别记录精确 PID，重启时只终止记录且 `/proc/$pid/comm` 匹配的旧进程，避免孤儿累积。
 
 这证明 Mali 路径上具备运行 Umbriel 的基础渲染能力，但仍是调试原型：shim 未合入上游源码，尚无原生 Anland 后端、直接 DRM 输出、完整 TOML 配置迁移与整会话替换。正式切换前需将兼容处理做成可审查补丁，实装 Anland producer 输出/输入/fence/剪贴板/音频，并重新做 20–30 轮或 30 分钟以上验收。原始日志与截图见工作区 `DroidSpaces/.references/evidence/20261227-umbriel-impl/`。
