@@ -1,10 +1,33 @@
+--- a/meson.build
++++ b/meson.build
+@@ -98,9 +98,20 @@
+ if cpp.get_define('WLR_HAS_LIBINPUT_BACKEND', prefix: '#include <wlr/config.h>', dependencies: wlroots_dep) != '1'
+   error('Umbriel requires wlroots built with the libinput backend')
+ endif
+ if cpp.get_define('WLR_HAS_XWAYLAND', prefix: '#include <wlr/config.h>', dependencies: wlroots_dep) != '1'
+   error('Umbriel requires wlroots built with Xwayland support')
+ endif
++
++# Native Anland output support is provided by a patched wlroots. Probe the
++# backend header so the compositor still builds against stock wlroots.
++anland_backend_supported = cpp.has_header(
++  'wlr/backend/anland.h',
++  dependencies: wlroots_dep,
++)
++add_project_arguments(
++  '-DUMBRIEL_HAS_ANLAND_BACKEND=' + anland_backend_supported.to_int().to_string(),
++  language: 'cpp',
++)
+ 
+ # jemalloc keeps a long-running compositor's heap compact: fewer arenas and fast page decay bound RSS. It interposes malloc only on glibc, so other libc builds
+ # skip it (auto) or fail (enabled).
 --- a/src/server/backend_manager.cpp
 +++ b/src/server/backend_manager.cpp
 @@ -4,6 +4,10 @@
  #include "server/drm_policy.h"
  #include "wlr.h"
  
-+#ifdef UMBRIEL_HAS_ANLAND_BACKEND
++#if UMBRIEL_HAS_ANLAND_BACKEND
 +#include <wlr/backend/anland.h>
 +#endif
 +
@@ -15,7 +38,7 @@
  
      [[nodiscard]] bool initializeBackend() {
        const char* configuredBackends = std::getenv("WLR_BACKENDS");
-+#ifdef UMBRIEL_HAS_ANLAND_BACKEND
++#if UMBRIEL_HAS_ANLAND_BACKEND
 +      // Native Anland output: selected explicitly, never by WLR_BACKENDS
 +      // auto-detection. The socket variable doubles as the opt-in switch so
 +      // existing DRM/nested configurations are untouched.

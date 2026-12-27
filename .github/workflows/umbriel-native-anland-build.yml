@@ -3,7 +3,8 @@
 #
 # Scope: compile patched wlroots 0.20.3 + the in-tree Anland output backend on
 # an arm64 runner inside an Arch Linux ARM64 container, verify exported
-# symbols, and confirm that the Umbriel v1.1.0 backend_manager patch applies.
+# symbols, then build and link the complete Umbriel v1.1.0 compositor against
+# that patched wlroots with the Anland backend selection patch applied.
 # No release, no publish, no deployment, no device interaction.
 name: umbriel-native-anland-build (manual)
 
@@ -30,9 +31,9 @@ env:
 
 jobs:
   build-wlroots-anland:
-    name: Build patched wlroots 0.20.3 + Anland backend (Arch arm64)
+    name: Build patched wlroots 0.20.3 + full Umbriel v1.1.0 (Arch arm64)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Checkout CI definitions
         uses: actions/checkout@v4
@@ -54,6 +55,7 @@ jobs:
           set -euo pipefail
           mkdir -p _src
           chmod -R a+rwX _src
+          trap 'sudo chown -R "$(id -u):$(id -g)" _src || true' EXIT
           docker run --rm -i --platform linux/arm64 \
             -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
             -e WLR_REPO -e WLR_TAG -e WLR_COMMIT \
@@ -65,9 +67,18 @@ jobs:
 
           echo '::group::Install Arch ARM64 build dependencies'
           pacman -Syu --noconfirm
-          pacman -S --noconfirm --needed base-devel git ca-certificates python \
-            meson ninja cmake pkgconf wayland wayland-protocols libdrm \
-            libxkbcommon pixman libffi expat libxml2 bison flex pipewire
+          pacman -S --noconfirm --needed \
+            base-devel git ca-certificates python \
+            meson ninja cmake pkgconf \
+            wayland wayland-protocols libdrm libxkbcommon pixman \
+            libffi expat libxml2 bison flex pipewire \
+            libinput seatd systemd-libs hwdata libdisplay-info libliftoff \
+            xorg-xwayland mesa libglvnd lcms2 jemalloc \
+            libxcb xcb-util xcb-util-wm xcb-util-renderutil xcb-util-errors \
+            libei tomlplusplus nlohmann-json cairo pango
+          pacman -Q wayland wayland-protocols libxkbcommon libinput libdrm \
+            libdisplay-info libei seatd xorg-xwayland lcms2 tomlplusplus \
+            nlohmann-json cairo pango jemalloc mesa libglvnd | tee dependency-versions.txt
           meson --version
           ninja --version
           cmake --version | head -1
@@ -77,12 +88,21 @@ jobs:
           cd _src
 
           echo '::group::Checkout pinned sources'
-          git clone --depth 1 --branch "$WLR_TAG" "$WLR_REPO" wlroots
-          test "$(git -C wlroots rev-parse HEAD)" = "$WLR_COMMIT"
-          git clone --depth 1 --branch "$UMBRIEL_TAG" "$UMBRIEL_REPO" umbriel
-          test "$(git -C umbriel rev-parse HEAD)" = "$UMBRIEL_COMMIT"
-          git clone --depth 1 --branch "$ANLAND_TAG" "$ANLAND_REPO" anland
-          test "$(git -C anland rev-parse HEAD)" = "$ANLAND_COMMIT"
+          clone_pinned() {
+            local url="$1" dest="$2" tag="$3" commit="$4" attempt
+            for attempt in 1 2 3; do
+              rm -rf "$dest"
+              if git clone --depth 1 --branch "$tag" "$url" "$dest"; then
+                break
+              fi
+              echo "clone of $dest failed (attempt $attempt), retrying" >&2
+              sleep 5
+            done
+            test "$(git -C "$dest" rev-parse HEAD)" = "$commit"
+          }
+          clone_pinned "$WLR_REPO" wlroots "$WLR_TAG" "$WLR_COMMIT"
+          clone_pinned "$UMBRIEL_REPO" umbriel "$UMBRIEL_TAG" "$UMBRIEL_COMMIT"
+          clone_pinned "$ANLAND_REPO" anland "$ANLAND_TAG" "$ANLAND_COMMIT"
           git -C wlroots rev-parse HEAD > wlroots.head
           git -C umbriel rev-parse HEAD > umbriel.head
           git -C anland rev-parse HEAD > anland.head
@@ -117,55 +137,124 @@ jobs:
           git apply --check "$PATCH"
           git apply --stat "$PATCH" | tee ../umbriel-apply.log
           git apply "$PATCH"
-          grep -n "UMBRIEL_ANLAND_SOCKET" src/server/backend_manager.cpp | tee -a ../umbriel-apply.log
-          echo "NOTE: full Umbriel compile is NOT part of this job (wlroots/native backend is compiled first)." >> ../umbriel-apply.log
+          grep -n "UMBRIEL_ANLAND_SOCKET\|UMBRIEL_HAS_ANLAND_BACKEND" \
+            src/server/backend_manager.cpp meson.build | tee -a ../umbriel-apply.log
           cd /workspace/_src
           echo '::endgroup::'
 
           export PKG_CONFIG_PATH="$PWD/anland-prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
           export LD_LIBRARY_PATH="$PWD/anland-prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
-          echo '::group::Configure wlroots core + Anland backend'
+          echo '::group::Configure wlroots with Umbriel-required features'
           meson setup build-wlroots wlroots \
             --prefix="$PWD/wlroots-prefix" \
             -Dauto_features=disabled \
             -Dexamples=false \
-            -Dsession=disabled \
-            -Dxwayland=disabled \
-            -Dcolor-management=disabled \
-            -Dlibliftoff=disabled 2>&1 | tee meson-setup.log
+            -Dbackends=drm,libinput,x11 \
+            -Drenderers=gles2 \
+            -Dallocators=gbm,udmabuf \
+            -Dsession=enabled \
+            -Dxwayland=enabled \
+            -Dcolor-management=enabled \
+            -Dlibliftoff=disabled \
+            -Dxcb-errors=disabled 2>&1 | tee meson-setup.log
           echo '::endgroup::'
 
-          echo '::group::Compile wlroots + Anland backend'
+          echo '::group::Compile and install wlroots + Anland backend'
           meson compile -C build-wlroots --verbose 2>&1 | tee build-wlroots.log
-          echo '::endgroup::'
-
-          echo '::group::Verify library and exported symbols'
           LIB=$(find build-wlroots -maxdepth 1 -name 'libwlroots-0.20.so' | head -1)
           test -n "$LIB"
           echo "lib=$LIB"
           nm -D --defined-only "$LIB" | grep -E ' (wlr_anland_backend_create|wlr_swapchain_create_external)$' | tee symbols.txt
           grep -q ' wlr_anland_backend_create$' symbols.txt
           grep -q ' wlr_swapchain_create_external$' symbols.txt
-          meson install -C build-wlroots
-          ls -la wlroots-prefix
+          meson install -C build-wlroots 2>&1 | tee install-wlroots.log
+          test -f wlroots-prefix/include/wlroots-0.20/wlr/backend/anland.h
+          {
+            echo '== pkg-config wlroots-0.20 =='
+            pkg-config --modversion --cflags --libs wlroots-0.20
+            echo '== wlroots config.h =='
+            grep -E '^#define WLR_HAS_' wlroots-prefix/include/wlroots-0.20/wlr/config.h
+          } | tee wlroots-config.txt
+          pkg-config --cflags wlroots-0.20 | grep -q "$PWD/wlroots-prefix"
+          grep -q 'WLR_HAS_SESSION 1' wlroots-config.txt
+          grep -q 'WLR_HAS_LIBINPUT_BACKEND 1' wlroots-config.txt
+          grep -q 'WLR_HAS_XWAYLAND 1' wlroots-config.txt
+          grep -q 'WLR_HAS_DRM_BACKEND 1' wlroots-config.txt
+          grep -q 'WLR_HAS_GLES2_RENDERER 1' wlroots-config.txt
+          grep -q 'WLR_HAS_GBM_ALLOCATOR 1' wlroots-config.txt
+          echo '::endgroup::'
+
+          echo '::group::Configure Umbriel v1.1.0'
+          export PKG_CONFIG_PATH="$PWD/wlroots-prefix/lib/pkgconfig:$PKG_CONFIG_PATH"
+          export LD_LIBRARY_PATH="$PWD/wlroots-prefix/lib:$LD_LIBRARY_PATH"
+          meson setup build-umbriel umbriel \
+            --prefix="$PWD/umbriel-prefix" \
+            --buildtype=release \
+            -Dtests=disabled \
+            -Dharness=disabled \
+            -Dinit=all \
+            -Dlcms2=enabled \
+            -Djemalloc=enabled 2>&1 | tee meson-setup-umbriel.log
+          echo '::endgroup::'
+
+          echo '::group::Compile full Umbriel v1.1.0'
+          meson compile -C build-umbriel --verbose 2>&1 | tee build-umbriel.log
+          echo '::endgroup::'
+
+          echo '::group::Verify Umbriel binary, link and Anland code path'
+          BIN=$(find build-umbriel -type f -perm -u+x -name umbriel | head -1)
+          test -n "$BIN"
+          echo "binary=$BIN"
+          ls -la "$BIN"
+          cp "$BIN" umbriel-bin
+          nm -D --undefined-only "$BIN" | grep -E ' wlr_anland_backend_create$' | tee umbriel-symbols.txt
+          grep -q ' wlr_anland_backend_create$' umbriel-symbols.txt
+          ldd "$BIN" | tee umbriel-ldd.txt
+          grep -q "$PWD/wlroots-prefix/lib/libwlroots-0.20.so" umbriel-ldd.txt
+          readelf -d "$BIN" | grep -E 'NEEDED|RPATH|RUNPATH' | tee umbriel-readelf.txt
+          grep -o 'backend_manager\.cpp[^}]*' build-umbriel/compile_commands.json \
+            | grep -o -- '-DUMBRIEL_HAS_ANLAND_BACKEND=[01]' | sort -u | tee umbriel-anland-define.txt
+          grep -q 'DUMBRIEL_HAS_ANLAND_BACKEND=1' umbriel-anland-define.txt
+          strings "$BIN" | grep -F 'using native Anland output backend' > umbriel-anland-string.txt || true
+          test -s umbriel-anland-string.txt
+          "$BIN" --version | tee umbriel-version.txt
+          grep -q 'umbriel 1\.1\.0' umbriel-version.txt
+          meson install -C build-umbriel 2>&1 | tee install-umbriel.log
+          test -x umbriel-prefix/bin/umbriel
+          test -f umbriel-prefix/share/umbriel/config.toml
           echo '::endgroup::'
           UMBRIEL_NATIVE_BUILD
+          trap - EXIT
           sudo chown -R "$(id -u):$(id -g)" _src
 
       - name: Upload build logs and artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: umbriel-native-anland-wlroots-${{ github.run_id }}
+          name: umbriel-native-anland-full-${{ github.run_id }}
           path: |
+            _src/build-umbriel.log
+            _src/meson-setup-umbriel.log
+            _src/install-umbriel.log
+            _src/build-umbriel/compile_commands.json
+            _src/umbriel-bin
+            _src/umbriel-symbols.txt
+            _src/umbriel-ldd.txt
+            _src/umbriel-readelf.txt
+            _src/umbriel-anland-define.txt
+            _src/umbriel-anland-string.txt
+            _src/umbriel-version.txt
             _src/build-wlroots/libwlroots-0.20.so
             _src/build-wlroots.log
             _src/meson-setup.log
+            _src/install-wlroots.log
             _src/symbols.txt
+            _src/wlroots-config.txt
+            _src/dependency-versions.txt
+            _src/umbriel-apply.log
             _src/wlroots.head
             _src/umbriel.head
             _src/anland.head
-            _src/umbriel-apply.log
           if-no-files-found: warn
           retention-days: 3
