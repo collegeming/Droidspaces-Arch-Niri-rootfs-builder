@@ -127,7 +127,7 @@ static void handle_pointer_button(struct anland_backend *backend,
 
 static void handle_pointer_axis(struct anland_backend *backend,
 		const anland_device_input_t *event) {
-	wlr_log(WLR_INFO, "anland: pointer axis=%u value=%.2f discrete=%.2f",
+	wlr_log(WLR_INFO, "anland: pointer axis=%u value=%.2f discrete=%d",
 		event->pointer_axis.axis, event->pointer_axis.value,
 		event->pointer_axis.discrete);
 	struct wlr_pointer_axis_event axis = {
