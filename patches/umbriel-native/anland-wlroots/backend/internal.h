@@ -71,6 +71,7 @@ struct anland_backend {
 	bool announced;
 	bool session_lost;
 	bool destroying;
+	bool audio_started;
 
 	uint32_t width, height;
 	uint32_t format;

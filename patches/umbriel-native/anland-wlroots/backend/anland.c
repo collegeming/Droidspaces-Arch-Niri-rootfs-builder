@@ -1,5 +1,6 @@
 #include "internal.h"
 
+#include <anland_audio.h>
 #include <wlr/backend/anland.h>
 #include <unistd.h>
 
@@ -21,6 +22,7 @@ static void remove_sources(struct anland_backend *backend) {
 static void drop_session(struct anland_backend *backend) {
 	remove_sources(backend);
 	backend->session_lost = true;
+	anland_audio_set_fd(-1);
 	anland_de_backend_drop_session(backend->de);
 	// Teardown publishes drop/release events. Drain them before retiring the
 	// imported buffers so wlroots sees the outcome and no release is lost.
@@ -169,6 +171,11 @@ static bool begin_connected_session(struct anland_backend *backend) {
 		anland_device_fb_count(backend->device),
 		backend->output.buffer_count);
 	anland_dispatch_scene(backend);
+	if (anland_device_is_connected(backend->device)) {
+		anland_audio_set_fd(anland_device_audio_fd(backend->device));
+	} else {
+		anland_audio_set_fd(-1);
+	}
 	wlr_log(WLR_INFO,
 		"anland: session after dispatch connected=%d fbcount=%d buffers=%u lost=%d",
 		anland_device_is_connected(backend->device),
@@ -295,6 +302,13 @@ static bool backend_start(struct wlr_backend *base) {
 		return false;
 	}
 	wl_event_source_timer_update(backend->input_timer, ANLAND_INPUT_POLL_MS);
+	if (!backend->audio_started) {
+		if (anland_audio_start() != 0) {
+			wlr_log(WLR_ERROR, "anland: failed to start audio engine");
+		} else {
+			backend->audio_started = true;
+		}
+	}
 	if (!backend->session_lost &&
 			anland_device_is_connected(backend->device)) {
 		if (!backend->announced && !begin_connected_session(backend)) {
@@ -324,6 +338,11 @@ static void backend_destroy(struct wlr_backend *base) {
 	anland_input_finish(backend);
 	remove_sources(backend);
 	backend->session_lost = true;
+	anland_audio_set_fd(-1);
+	if (backend->audio_started) {
+		anland_audio_stop();
+		backend->audio_started = false;
+	}
 	anland_drop_buffers(backend);
 	anland_de_backend_drop_session(backend->de);
 	if (backend->output_initialized) {
