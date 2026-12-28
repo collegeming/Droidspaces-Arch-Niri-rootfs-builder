@@ -65,7 +65,13 @@ int main(int argc, char **argv) {
 	fflush(stdout);
 
 	unsigned int sleep_ms = argc > 2 ? (unsigned int)strtoul(argv[2], NULL, 10) : 15000;
-	usleep(sleep_ms * 1000u);
+	/* The real Android consumer polls select_dmabuf from its render thread.
+	 * select_dmabuf() is also what observes CTRL_MSG_FDS_READY and exits
+	 * fallback (and pushes the stored dmabufs) in the consumer library. */
+	for (unsigned int elapsed = 0; elapsed < sleep_ms; elapsed += 25) {
+		select_dmabuf(ctx, 0);
+		usleep(25 * 1000u);
+	}
 	close(fb);
 	disconnect(ctx);
 	return 0;

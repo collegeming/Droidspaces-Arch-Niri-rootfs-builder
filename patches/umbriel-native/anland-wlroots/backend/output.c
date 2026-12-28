@@ -156,7 +156,9 @@ static bool is_own_buffer(struct anland_output *output,
 
 static const uint32_t output_states = WLR_OUTPUT_STATE_BACKEND_OPTIONAL |
 	WLR_OUTPUT_STATE_BUFFER | WLR_OUTPUT_STATE_ENABLED |
-	WLR_OUTPUT_STATE_MODE | WLR_OUTPUT_STATE_RENDER_FORMAT;
+	WLR_OUTPUT_STATE_MODE | WLR_OUTPUT_STATE_SCALE |
+	WLR_OUTPUT_STATE_TRANSFORM | WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED |
+	WLR_OUTPUT_STATE_RENDER_FORMAT | WLR_OUTPUT_STATE_COLOR_TRANSFORM;
 
 static bool output_test(struct wlr_output *base,
 		const struct wlr_output_state *state) {
@@ -177,6 +179,21 @@ static bool output_test(struct wlr_output *base,
 	// silently rendering into a mismatched buffer.
 	if ((state->committed & WLR_OUTPUT_STATE_RENDER_FORMAT) &&
 			state->render_format != backend->format) {
+		return false;
+	}
+	if ((state->committed & WLR_OUTPUT_STATE_COLOR_TRANSFORM) &&
+			state->color_transform != NULL) {
+		return false;
+	}
+	if ((state->committed & WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED) &&
+			state->adaptive_sync_enabled) {
+		return false;
+	}
+	if ((state->committed & WLR_OUTPUT_STATE_TRANSFORM) &&
+			state->transform != WL_OUTPUT_TRANSFORM_NORMAL) {
+		return false;
+	}
+	if ((state->committed & WLR_OUTPUT_STATE_SCALE) && state->scale <= 0.0f) {
 		return false;
 	}
 	if (state->committed & WLR_OUTPUT_STATE_BUFFER) {
