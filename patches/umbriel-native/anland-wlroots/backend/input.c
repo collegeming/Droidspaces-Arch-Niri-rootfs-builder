@@ -183,7 +183,8 @@ static void handle_touch(struct anland_backend *backend,
 	wl_signal_emit_mutable(&backend->touch.events.frame, NULL);
 }
 
-static bool consume_payload(struct anland_backend *backend, uint32_t size) {
+static bool consume_payload(struct anland_backend *backend,
+		enum wlr_anland_text_event_type type, uint32_t size) {
 	if (size > ANLAND_DEVICE_MAX_PAYLOAD_SIZE) {
 		return false;
 	}
@@ -195,6 +196,10 @@ static bool consume_payload(struct anland_backend *backend, uint32_t size) {
 		return false;
 	}
 	int rc = anland_device_read_input(backend->device, payload, size, 100);
+	if (rc == 1 && backend->text_callback != NULL) {
+		backend->text_callback(backend->text_callback_data, type,
+			(const char *)payload, size);
+	}
 	free(payload);
 	return rc == 1;
 }
@@ -237,10 +242,16 @@ static bool handle_input_event(struct anland_backend *backend,
 		wl_signal_emit_mutable(&backend->touch.events.frame, NULL);
 		break;
 	case ANLAND_DEVICE_IN_CLIPBOARD:
+		if (!consume_payload(backend, WLR_ANLAND_TEXT_CLIPBOARD,
+				event->clipboard.size)) {
+			wlr_log(WLR_ERROR, "anland: failed to drain clipboard payload");
+			return false;
+		}
+		break;
 	case ANLAND_DEVICE_IN_TEXT_INPUT:
-		if (!consume_payload(backend, event->type == ANLAND_DEVICE_IN_CLIPBOARD
-				? event->clipboard.size : event->text_input.size)) {
-			wlr_log(WLR_ERROR, "anland: failed to drain input text payload");
+		if (!consume_payload(backend, WLR_ANLAND_TEXT_INPUT,
+				event->text_input.size)) {
+			wlr_log(WLR_ERROR, "anland: failed to drain text input payload");
 			return false;
 		}
 		break;

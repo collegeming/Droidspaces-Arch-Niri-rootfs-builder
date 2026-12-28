@@ -23,6 +23,7 @@
 #include <unistd.h>
 #include <wayland-server-core.h>
 #include <wlr/backend/interface.h>
+#include <wlr/backend/anland.h>
 #include <wlr/interfaces/wlr_buffer.h>
 #include <wlr/interfaces/wlr_output.h>
 #include <wlr/render/drm_format_set.h>
@@ -88,6 +89,9 @@ struct anland_backend {
 	struct wlr_touch touch;
 	bool input_initialized;
 	bool input_announced;
+
+	wlr_anland_text_callback_t text_callback;
+	void *text_callback_data;
 
 	struct wlr_drm_format_set primary_formats;
 	bool primary_formats_ready;

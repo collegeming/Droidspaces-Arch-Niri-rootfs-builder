@@ -163,6 +163,10 @@ jobs:
           git apply --check "$PATCH"
           git apply --stat "$PATCH" | tee -a ../umbriel-apply.log
           git apply "$PATCH"
+          PATCH="/workspace/patches/umbriel-native/0009-umbriel-anland-clipboard-text-input.patch"
+          git apply --check "$PATCH"
+          git apply --stat "$PATCH" | tee -a ../umbriel-apply.log
+          git apply "$PATCH"
           grep -n "UMBRIEL_ANLAND_SOCKET\|UMBRIEL_HAS_ANLAND_BACKEND" \
             src/server/backend_manager.cpp meson.build | tee -a ../umbriel-apply.log
           cd /workspace/_src
@@ -199,9 +203,12 @@ jobs:
           LIB=$(find build-wlroots -maxdepth 1 -name 'libwlroots-0.20.so' | head -1)
           test -n "$LIB"
           echo "lib=$LIB"
-          nm -D --defined-only "$LIB" | grep -E ' (wlr_anland_backend_create|wlr_swapchain_create_external)$' | tee symbols.txt
+          nm -D --defined-only "$LIB" | grep -E ' (wlr_anland_backend_create|wlr_swapchain_create_external|wlr_anland_backend_is_anland|wlr_anland_backend_set_text_callback|wlr_anland_backend_send_clipboard)$' | tee symbols.txt
           grep -q ' wlr_anland_backend_create$' symbols.txt
           grep -q ' wlr_swapchain_create_external$' symbols.txt
+          grep -q ' wlr_anland_backend_is_anland$' symbols.txt
+          grep -q ' wlr_anland_backend_set_text_callback$' symbols.txt
+          grep -q ' wlr_anland_backend_send_clipboard$' symbols.txt
           meson install -C build-wlroots 2>&1 | tee install-wlroots.log
           test -f wlroots-prefix/include/wlroots-0.20/wlr/backend/anland.h
           export PKG_CONFIG_PATH="$PWD/wlroots-prefix/lib/pkgconfig:$PWD/anland-prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"

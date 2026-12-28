@@ -504,3 +504,30 @@ fail:
 	free(backend);
 	return NULL;
 }
+
+bool wlr_anland_backend_is_anland(struct wlr_backend *backend) {
+	return backend != NULL && backend->impl == &backend_impl;
+}
+
+void wlr_anland_backend_set_text_callback(struct wlr_backend *backend,
+		wlr_anland_text_callback_t callback, void *data) {
+	if (!wlr_anland_backend_is_anland(backend)) {
+		return;
+	}
+	struct anland_backend *anland = wl_container_of(backend, anland, base);
+	anland->text_callback = callback;
+	anland->text_callback_data = data;
+}
+
+int wlr_anland_backend_send_clipboard(struct wlr_backend *backend,
+		const char *text, uint32_t size) {
+	if (!wlr_anland_backend_is_anland(backend) || text == NULL ||
+			size == 0 || size > ANLAND_DEVICE_MAX_PAYLOAD_SIZE) {
+		return -1;
+	}
+	struct anland_backend *anland = wl_container_of(backend, anland, base);
+	if (anland->destroying || anland->session_lost || anland->device == NULL) {
+		return -1;
+	}
+	return anland_device_set_clipboard(anland->device, text, size) == 0 ? 0 : -1;
+}

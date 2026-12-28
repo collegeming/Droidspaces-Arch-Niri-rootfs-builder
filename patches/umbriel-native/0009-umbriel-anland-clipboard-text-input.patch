@@ -1,0 +1,557 @@
+diff --git a/src/input/seat.cpp b/src/input/seat.cpp
+index 923fe93..ae2e961 100644
+--- a/src/input/seat.cpp
++++ b/src/input/seat.cpp
+@@ -8,7 +8,134 @@
+ #include "view/view.h"
+ #include "wlr.h"
+ 
++#include <cerrno>
++#include <csignal>
++#include <cstring>
++#include <fcntl.h>
++#include <new>
++#include <string>
++#include <strings.h>
++#include <unistd.h>
++
++#if UMBRIEL_HAS_ANLAND_BACKEND
++extern "C" {
++#include <wlr/backend/anland.h>
++}
++#endif
++
+ namespace {
++  constexpr size_t kMaxClipboardBytes = 1024 * 1024;
++  constexpr int kClipboardReadTimeoutMs = 2000;
++
++  struct ClipboardSource {
++    wlr_data_source base;
++    std::string text;
++  };
++
++  bool validUtf8WithoutNul(std::string_view text) {
++    size_t i = 0;
++    while (i < text.size()) {
++      const auto lead = static_cast<unsigned char>(text[i]);
++      if (lead < 0x80) {
++        if (lead == 0) {
++          return false;
++        }
++        ++i;
++        continue;
++      }
++      size_t continuation = 0;
++      uint32_t codePoint = 0;
++      if ((lead & 0xE0) == 0xC0) {
++        continuation = 1;
++        codePoint = lead & 0x1F;
++      } else if ((lead & 0xF0) == 0xE0) {
++        continuation = 2;
++        codePoint = lead & 0x0F;
++      } else if ((lead & 0xF8) == 0xF0) {
++        continuation = 3;
++        codePoint = lead & 0x07;
++      } else {
++        return false;
++      }
++      if (i + continuation >= text.size()) {
++        return false;
++      }
++      for (size_t k = 1; k <= continuation; ++k) {
++        const auto byte = static_cast<unsigned char>(text[i + k]);
++        if ((byte & 0xC0) != 0x80) {
++          return false;
++        }
++        codePoint = (codePoint << 6) | (byte & 0x3F);
++      }
++      if ((continuation == 1 && codePoint < 0x80)
++          || (continuation == 2 && (codePoint < 0x800 || (codePoint >= 0xD800 && codePoint <= 0xDFFF)))
++          || (continuation == 3 && (codePoint < 0x10000 || codePoint > 0x10FFFF))) {
++        return false;
++      }
++      i += continuation + 1;
++    }
++    return true;
++  }
++
++  // Deliver compositor-owned selection text without letting a vanished receiver raise SIGPIPE.
++  void writeClipboardAndClose(int fd, std::string_view text) {
++    sigset_t pipeSignal, previousMask, pending;
++    sigemptyset(&pipeSignal);
++    sigaddset(&pipeSignal, SIGPIPE);
++    if (sigprocmask(SIG_BLOCK, &pipeSignal, &previousMask) != 0) {
++      close(fd);
++      return;
++    }
++    sigpending(&pending);
++    const bool hadPendingPipe = sigismember(&pending, SIGPIPE) != 0;
++    const char* data = text.data();
++    size_t remaining = text.size();
++    int errorNumber = 0;
++    while (remaining > 0) {
++      const ssize_t written = write(fd, data, remaining);
++      if (written > 0) {
++        data += written;
++        remaining -= static_cast<size_t>(written);
++        continue;
++      }
++      if (written < 0 && errno == EINTR) {
++        continue;
++      }
++      errorNumber = errno;
++      break;
++    }
++    if (remaining > 0 && errorNumber == EPIPE && !hadPendingPipe) {
++      const timespec immediate{};
++      while (sigtimedwait(&pipeSignal, nullptr, &immediate) < 0 && errno == EINTR) {
++      }
++    }
++    sigprocmask(SIG_SETMASK, &previousMask, nullptr);
++    close(fd);
++  }
++
++  void clipboardSourceSend(wlr_data_source* source, const char* /*mimeType*/, int32_t fd) {
++    if (source == nullptr || fd < 0) {
++      if (fd >= 0) {
++        close(fd);
++      }
++      return;
++    }
++    writeClipboardAndClose(fd, reinterpret_cast<ClipboardSource*>(source)->text);
++  }
++
++  void clipboardSourceDestroy(wlr_data_source* source) {
++    delete reinterpret_cast<ClipboardSource*>(source);
++  }
++
++  const wlr_data_source_impl kClipboardSourceImpl = {
++      clipboardSourceSend,
++      nullptr,
++      clipboardSourceDestroy,
++      nullptr,
++      nullptr,
++      nullptr,
++  };
++
+   wlr_drag* pointerDrag(wlr_seat* seat) {
+     wlr_drag* drag = seat->drag;
+     return drag != nullptr
+@@ -52,6 +179,7 @@ namespace umbriel {
+   }
+ 
+   Seat::~Seat() {
++    cancelClipboardRead();
+     m_toplevelDrags.reset();
+     for (auto* listener : {&m_dragFocus, &m_dragDrop, &m_dragModifierClientDestroy}) {
+       if (listener->link.next != nullptr) {
+@@ -308,9 +436,196 @@ namespace umbriel {
+ 
+   void Seat::handleRequestSetSelection(void* data) {
+     auto* event = static_cast<wlr_seat_request_set_selection_event*>(data);
+-    if (!m_toplevelDrags->rejectSelection(event->source)) {
+-      wlr_seat_set_selection(m_seat, event->source, event->serial);
++    if (m_toplevelDrags->rejectSelection(event->source)) {
++      return;
++    }
++    wlr_seat_set_selection(m_seat, event->source, event->serial);
++    ++m_selectionEpoch;
++    cancelClipboardRead();
++    if (event->source != nullptr) {
++      startClipboardRead(event->source);
++    }
++  }
++
++  void Seat::setClipboardText(std::string_view text) {
++    if (text.empty()) {
++      return;
++    }
++    ++m_selectionEpoch;
++    cancelClipboardRead();
++    auto* source = new (std::nothrow) ClipboardSource();
++    if (source == nullptr) {
++      wlr_log(WLR_ERROR, "anland clipboard: out of memory");
++      return;
++    }
++    wlr_data_source_init(&source->base, &kClipboardSourceImpl);
++    source->text.assign(text.data(), text.size());
++    const char* mimeTypes[] = {"text/plain;charset=utf-8", "text/plain", "UTF8_STRING"};
++    bool offered = true;
++    for (const char* mime : mimeTypes) {
++      char** slot = static_cast<char**>(wl_array_add(&source->base.mime_types, sizeof(*slot)));
++      if (slot == nullptr) {
++        offered = false;
++        break;
++      }
++      *slot = strdup(mime);
++      if (*slot == nullptr) {
++        offered = false;
++        break;
++      }
++    }
++    if (!offered) {
++      wlr_data_source_destroy(&source->base);
++      wlr_log(WLR_ERROR, "anland clipboard: cannot allocate mime types");
++      return;
++    }
++    wlr_seat_set_selection(m_seat, &source->base, wl_display_next_serial(m_server->display()));
++  }
++
++  void Seat::startClipboardRead(wlr_data_source* source) {
++    const char* preferred[] = {"text/plain;charset=utf-8", "text/plain", "UTF8_STRING"};
++    const char* chosen = nullptr;
++    for (const char* want : preferred) {
++      char** mime = nullptr;
++      wl_array_for_each(mime, &source->mime_types) {
++        if (*mime != nullptr && strcasecmp(*mime, want) == 0) {
++          chosen = *mime;
++          break;
++        }
++      }
++      if (chosen != nullptr) {
++        break;
++      }
++    }
++    if (chosen == nullptr) {
++      wlr_log(WLR_DEBUG, "anland clipboard: selection offers no text mime type");
++      return;
++    }
++    int fds[2];
++    if (pipe2(fds, O_CLOEXEC) != 0) {
++      wlr_log_errno(WLR_ERROR, "anland clipboard: pipe2 failed");
++      return;
++    }
++    const int flags = fcntl(fds[0], F_GETFL);
++    if (flags < 0 || fcntl(fds[0], F_SETFL, flags | O_NONBLOCK) < 0) {
++      close(fds[0]);
++      close(fds[1]);
++      return;
++    }
++    wl_event_loop* loop = wl_display_get_event_loop(m_server->display());
++    m_clipboardReadSource = wl_event_loop_add_fd(loop, fds[0], WL_EVENT_READABLE, onClipboardReadable, this);
++    m_clipboardReadTimer = wl_event_loop_add_timer(loop, onClipboardReadTimeout, this);
++    if (m_clipboardReadSource == nullptr || m_clipboardReadTimer == nullptr) {
++      cancelClipboardRead();
++      close(fds[0]);
++      close(fds[1]);
++      return;
++    }
++    m_clipboardReadFd = fds[0];
++    m_clipboardText.clear();
++    wl_event_source_timer_update(m_clipboardReadTimer, kClipboardReadTimeoutMs);
++    wlr_data_source_send(source, chosen, fds[1]);
++    close(fds[1]);
++  }
++
++  void Seat::cancelClipboardRead() {
++    if (m_clipboardReadSource != nullptr) {
++      wl_event_source_remove(m_clipboardReadSource);
++      m_clipboardReadSource = nullptr;
++    }
++    if (m_clipboardReadTimer != nullptr) {
++      wl_event_source_remove(m_clipboardReadTimer);
++      m_clipboardReadTimer = nullptr;
++    }
++    if (m_clipboardReadFd >= 0) {
++      close(m_clipboardReadFd);
++      m_clipboardReadFd = -1;
++    }
++    m_clipboardText.clear();
++  }
++
++  int Seat::onClipboardReadable(int fd, uint32_t mask, void* data) {
++    auto* self = static_cast<Seat*>(data);
++    if (self == nullptr || fd != self->m_clipboardReadFd) {
++      return 0;
++    }
++    char buffer[4096];
++    for (;;) {
++      const ssize_t received = read(fd, buffer, sizeof(buffer));
++      if (received > 0) {
++        self->m_clipboardText.append(buffer, static_cast<size_t>(received));
++        if (self->m_clipboardText.size() > kMaxClipboardBytes) {
++          self->cancelClipboardRead();
++          return 0;
++        }
++        continue;
++      }
++      if (received == 0) {
++        self->finishClipboardRead();
++        return 0;
++      }
++      if (errno == EINTR) {
++        continue;
++      }
++      if (errno == EAGAIN || errno == EWOULDBLOCK) {
++        if ((mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR)) != 0) {
++          self->finishClipboardRead();
++        }
++        return 0;
++      }
++      self->cancelClipboardRead();
++      return 0;
++    }
++  }
++
++  int Seat::onClipboardReadTimeout(void* data) {
++    auto* self = static_cast<Seat*>(data);
++    wlr_log(WLR_DEBUG, "anland clipboard: timed out reading client selection");
++    self->cancelClipboardRead();
++    return 0;
++  }
++
++  void Seat::finishClipboardRead() {
++    if (m_clipboardReadSource != nullptr) {
++      wl_event_source_remove(m_clipboardReadSource);
++      m_clipboardReadSource = nullptr;
++    }
++    if (m_clipboardReadTimer != nullptr) {
++      wl_event_source_remove(m_clipboardReadTimer);
++      m_clipboardReadTimer = nullptr;
++    }
++    if (m_clipboardReadFd >= 0) {
++      close(m_clipboardReadFd);
++      m_clipboardReadFd = -1;
++    }
++    std::string text = std::move(m_clipboardText);
++    m_clipboardText.clear();
++    if (text.empty()) {
++      return;
++    }
++    if (text.size() > kMaxClipboardBytes || !validUtf8WithoutNul(text)) {
++      wlr_log(WLR_DEBUG, "anland clipboard: ignoring non-text or oversized selection");
++      return;
++    }
++    sendClipboardToAndroid(text);
++  }
++
++  void Seat::sendClipboardToAndroid(std::string_view text) const {
++#if UMBRIEL_HAS_ANLAND_BACKEND
++    if (m_server == nullptr || m_server->backend() == nullptr) {
++      return;
++    }
++    if (!wlr_anland_backend_is_anland(m_server->backend())) {
++      return;
++    }
++    if (wlr_anland_backend_send_clipboard(
++            m_server->backend(), text.data(), static_cast<uint32_t>(text.size())
++        ) != 0) {
++      wlr_log(WLR_ERROR, "anland clipboard: failed to queue clipboard for Android");
+     }
++#else
++    (void)text;
++#endif
+   }
+ 
+   void Seat::handleRequestSetPrimarySelection(void* data) {
+diff --git a/src/input/seat.h b/src/input/seat.h
+index afb6eb9..7f431b7 100644
+--- a/src/input/seat.h
++++ b/src/input/seat.h
+@@ -1,9 +1,13 @@
+ #pragma once
+ 
++#include <cstdint>
+ #include <memory>
++#include <string>
++#include <string_view>
+ #include <wayland-server-core.h>
+ 
+ struct wlr_cursor_shape_manager_v1;
++struct wlr_data_source;
+ struct wlr_seat;
+ struct wlr_seat_client;
+ 
+@@ -27,6 +31,8 @@ namespace umbriel {
+     void applyConfig();
+     void updateCapabilities(bool hasKeyboard, bool hasTouch);
+     void notifyPointerModifiers(bool clear = false);
++    // Publish text pushed by the Android consumer as the compositor's clipboard selection.
++    void setClipboardText(std::string_view text);
+ 
+   private:
+     static void onRequestCursor(wl_listener* listener, void* data);
+@@ -55,6 +61,12 @@ namespace umbriel {
+     void handleDragModifierClientDestroy();
+     void sendPointerModifiers(wlr_seat_client* client, bool clear);
+     void updateDragModifierClient(wlr_seat_client* client);
++    static int onClipboardReadable(int fd, uint32_t mask, void* data);
++    static int onClipboardReadTimeout(void* data);
++    void startClipboardRead(wlr_data_source* source);
++    void cancelClipboardRead();
++    void finishClipboardRead();
++    void sendClipboardToAndroid(std::string_view text) const;
+ 
+     std::unique_ptr<ToplevelDragManager> m_toplevelDrags;
+     Server* m_server = nullptr;
+@@ -74,6 +86,11 @@ namespace umbriel {
+     wl_listener m_dragDrop{};
+     wl_listener m_dragModifierClientDestroy{};
+     wlr_seat_client* m_dragModifierClient = nullptr;
++    wl_event_source* m_clipboardReadSource = nullptr;
++    wl_event_source* m_clipboardReadTimer = nullptr;
++    int m_clipboardReadFd = -1;
++    std::string m_clipboardText;
++    uint64_t m_selectionEpoch = 0;
+   };
+ 
+ } // namespace umbriel
+diff --git a/src/input/text_input.cpp b/src/input/text_input.cpp
+index cafa912..3cd7bbc 100644
+--- a/src/input/text_input.cpp
++++ b/src/input/text_input.cpp
+@@ -7,6 +7,8 @@
+ #include "server/server.h"
+ #include "wlr.h"
+ 
++#include <string>
++
+ namespace umbriel {
+ 
+   namespace {
+@@ -98,6 +100,29 @@ namespace umbriel {
+     wlr_keyboard_set_keymap(keyboard, grabbedKeyboard->keymap);
+   }
+ 
++  void InputMethodRelay::setCompositorInputMethod(bool enabled) {
++    if (m_compositorInputMethod == enabled) {
++      return;
++    }
++    m_compositorInputMethod = enabled;
++    updateTextInputFocus();
++    updateActiveTextInput();
++  }
++
++  bool InputMethodRelay::commitText(std::string_view text) {
++    if (text.empty() || m_activeTextInput == nullptr) {
++      return false;
++    }
++    const size_t nul = text.find('\0');
++    const std::string owned(text.data(), nul == std::string_view::npos ? text.size() : nul);
++    if (owned.empty()) {
++      return false;
++    }
++    wlr_text_input_v3_send_commit_string(m_activeTextInput, owned.c_str());
++    wlr_text_input_v3_send_done(m_activeTextInput);
++    return true;
++  }
++
+   void InputMethodRelay::onNewTextInput(wl_listener* listener, void* data) {
+     InputMethodRelay* self;
+     self = wl_container_of(listener, self, m_newTextInput);
+@@ -317,7 +342,7 @@ namespace umbriel {
+   void InputMethodRelay::updateTextInputFocus() {
+     for (const std::unique_ptr<TextInput>& textInput : m_textInputs) {
+       wlr_surface* target = nullptr;
+-      if (m_inputMethod != nullptr
++      if ((m_inputMethod != nullptr || m_compositorInputMethod)
+           && m_focusedSurface != nullptr
+           && wl_resource_get_client(textInput->input->resource) == wl_resource_get_client(m_focusedSurface->resource)) {
+         target = m_focusedSurface;
+@@ -336,7 +361,7 @@ namespace umbriel {
+ 
+   void InputMethodRelay::updateActiveTextInput() {
+     wlr_text_input_v3* candidate = nullptr;
+-    if (m_inputMethod != nullptr) {
++    if (m_inputMethod != nullptr || m_compositorInputMethod) {
+       for (const std::unique_ptr<TextInput>& textInput : m_textInputs) {
+         if (textInput->input->focused_surface != nullptr && textInput->input->current_enabled) {
+           candidate = textInput->input;
+diff --git a/src/input/text_input.h b/src/input/text_input.h
+index 09bfba3..3e5abe4 100644
+--- a/src/input/text_input.h
++++ b/src/input/text_input.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <memory>
++#include <string_view>
+ #include <vector>
+ #include <wayland-server-core.h>
+ 
+@@ -33,6 +34,10 @@ namespace umbriel {
+     wlr_input_method_keyboard_grab_v2* grabForKeyboard(wlr_keyboard* keyboard) const;
+     bool ownsKeyboard(wlr_keyboard* keyboard) const;
+     void canonicalizeOwnedKeyboardKeymap(wlr_keyboard* keyboard) const;
++    // Act as the text-input-v3 input method for already-committed text when no Wayland IME is bound.
++    void setCompositorInputMethod(bool enabled);
++    // Commit UTF-8 to the focused, enabled text-input-v3 client. Returns false when none is active.
++    bool commitText(std::string_view text);
+ 
+   private:
+     struct TextInput {
+@@ -93,6 +98,7 @@ namespace umbriel {
+     wlr_input_method_v2* m_inputMethod = nullptr;
+     wlr_surface* m_focusedSurface = nullptr;
+     wlr_text_input_v3* m_activeTextInput = nullptr;
++    bool m_compositorInputMethod = false;
+     std::vector<std::unique_ptr<TextInput>> m_textInputs;
+     std::vector<std::unique_ptr<Popup>> m_popups;
+     wl_listener m_newTextInput{};
+diff --git a/src/server/server.cpp b/src/server/server.cpp
+index f711ba3..c8252cb 100644
+--- a/src/server/server.cpp
++++ b/src/server/server.cpp
+@@ -58,6 +58,12 @@ extern "C" {
+ #include <umbrielfx/render/effect.h>
+ }
+ 
++#if UMBRIEL_HAS_ANLAND_BACKEND
++extern "C" {
++#include <wlr/backend/anland.h>
++}
++#endif
++
+ #include <algorithm>
+ #include <array>
+ #include <cerrno>
+@@ -82,6 +88,24 @@ namespace umbriel {
+ 
+     constexpr Logger kLog("server");
+     constexpr size_t kWaylandClientBufferSize = 1024 * 1024;
++#if UMBRIEL_HAS_ANLAND_BACKEND
++    void onAnlandTextEvent(void* data, wlr_anland_text_event_type type, const char* text, uint32_t size) {
++      auto* server = static_cast<Server*>(data);
++      if (server == nullptr || text == nullptr || size == 0) {
++        return;
++      }
++      const std::string_view payload(text, size);
++      if (type == WLR_ANLAND_TEXT_CLIPBOARD) {
++        if (server->seat() != nullptr) {
++          server->seat()->setClipboardText(payload);
++        }
++      } else if (type == WLR_ANLAND_TEXT_INPUT) {
++        if (server->inputMethodRelay() != nullptr && !server->inputMethodRelay()->commitText(payload)) {
++          wlr_log(WLR_DEBUG, "anland: text input payload with no active text-input-v3 client");
++        }
++      }
++    }
++#endif
+     // Security-context clients only receive reviewed, ordinary application
+     // protocols. New globals stay unavailable until they are classified here.
+     // [[security_context_rule]] widens the set for matching clients.
+@@ -670,6 +694,12 @@ namespace umbriel {
+     m_layerKeyboardFocusChange.notify = onLayerKeyboardFocusChange;
+     wl_signal_add(&m_seat->wlr()->keyboard_state.events.focus_change, &m_layerKeyboardFocusChange);
+     m_inputMethodRelay = std::make_unique<InputMethodRelay>(*this);
++#if UMBRIEL_HAS_ANLAND_BACKEND
++    if (m_backend != nullptr && wlr_anland_backend_is_anland(m_backend)) {
++      m_inputMethodRelay->setCompositorInputMethod(true);
++      wlr_anland_backend_set_text_callback(m_backend, onAnlandTextEvent, this);
++    }
++#endif
+     m_keyboards = std::make_unique<Keyboards>(*this);
+     m_gestures = std::make_unique<Gestures>(*this);
+     m_overview = std::make_unique<Overview>(*this);
+@@ -844,6 +874,11 @@ namespace umbriel {
+     m_switches.reset();
+     m_outputs.clear();
+     m_unattachedWorkspaces.clear();
++#if UMBRIEL_HAS_ANLAND_BACKEND
++    if (m_backend != nullptr && wlr_anland_backend_is_anland(m_backend)) {
++      wlr_anland_backend_set_text_callback(m_backend, nullptr, nullptr);
++    }
++#endif
+     m_inputMethodRelay.reset();
+     m_seat.reset();
+     // Holds listeners on the wlr_cursor's gesture signals. wlr_cursor_destroy
