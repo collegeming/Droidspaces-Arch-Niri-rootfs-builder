@@ -163,9 +163,20 @@ static bool begin_connected_session(struct anland_backend *backend) {
 	// just because no target is writable now: the ready event source will
 	// pump the scene and import buffers when the first target is published.
 	int pump_rc = anland_de_backend_pump(backend->de, 0);
+	wlr_log(WLR_INFO,
+		"anland: session pump rc=%d connected=%d fbcount=%d buffers=%u",
+		pump_rc, anland_device_is_connected(backend->device),
+		anland_device_fb_count(backend->device),
+		backend->output.buffer_count);
 	anland_dispatch_scene(backend);
+	wlr_log(WLR_INFO,
+		"anland: session after dispatch connected=%d fbcount=%d buffers=%u lost=%d",
+		anland_device_is_connected(backend->device),
+		anland_device_fb_count(backend->device),
+		backend->output.buffer_count, backend->session_lost);
 	anland_announce_if_ready(backend);
 	if (!anland_device_is_connected(backend->device)) {
+		wlr_log(WLR_INFO, "anland: session lost after pump");
 		anland_mark_session_lost(backend);
 	} else if (!backend->announced) {
 		if (backend->pump_timer != NULL) {
@@ -187,13 +198,31 @@ static int reconnect(void *data) {
 		return 0;
 	}
 
-	drop_session(backend);
+	/*
+	 * Keep an in-progress handshake across retries. anland_device_connect()
+	 * returns EAGAIN until the consumer has deposited its screen info and
+	 * buffer fds; dropping the session here restarts pickup every tick and
+	 * the handshake never completes. Only retire a live session or one
+	 * whose buffers/swapchain were already imported.
+	 */
+	if (!backend->session_lost || backend->output.buffer_count > 0 ||
+			backend->output.base.swapchain != NULL) {
+		drop_session(backend);
+	}
 
 	if (!anland_device_is_daemon_alive(backend->device) &&
 			anland_de_backend_reopen(backend->de, backend->socket_path) != 0) {
+		wlr_log(WLR_INFO, "anland: reconnect reopen failed errno=%d", errno);
 		goto retry;
 	}
-	if (anland_de_backend_reconnect(backend->de) != 0) {
+	int reconnect_rc = anland_de_backend_reconnect(backend->de);
+	if (reconnect_rc != 0) {
+		if (anland_device_fb_count(backend->device) > 0) {
+			wlr_log(WLR_INFO,
+				"anland: reconnect pending rc=%d connected=%d fbcount=%d errno=%d",
+				reconnect_rc, anland_device_is_connected(backend->device),
+				anland_device_fb_count(backend->device), errno);
+		}
 		goto retry;
 	}
 
@@ -201,9 +230,13 @@ static int reconnect(void *data) {
 	// Read the device directly. Dispatching here would consume the first
 	// RENDER_TARGET_READY while session_lost is still true, and reconnect() has
 	// already pumped any pending buffer-ready signal.
-	if (anland_device_get_outputs(backend->device, &info, 1) != 1 ||
+	int output_count = anland_device_get_outputs(backend->device, &info, 1);
+	if (output_count != 1 ||
 			!info.connected || info.width == 0 || info.height == 0 ||
 			info.format == 0) {
+		wlr_log(WLR_INFO,
+			"anland: reconnect outputs unusable count=%d connected=%d %ux%u format=%u",
+			output_count, info.connected, info.width, info.height, info.format);
 		goto unusable;
 	}
 	backend->width = info.width;
@@ -216,8 +249,13 @@ static int reconnect(void *data) {
 	backend->primary_formats_ready = false;
 
 	if (!begin_connected_session(backend)) {
+		wlr_log(WLR_INFO, "anland: reconnect begin session failed");
 		goto unusable;
 	}
+	wlr_log(WLR_INFO,
+		"anland: reconnect established %ux%u format=0x%08x buffers=%u",
+		backend->width, backend->height, backend->format,
+		backend->output.buffer_count);
 	return 0;
 
 unusable:
