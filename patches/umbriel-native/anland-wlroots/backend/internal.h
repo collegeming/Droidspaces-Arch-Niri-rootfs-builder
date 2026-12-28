@@ -91,6 +91,7 @@ extern const struct wlr_output_impl anland_output_impl;
 void anland_dispatch_scene(struct anland_backend *backend);
 void anland_arm_frame(struct anland_backend *backend);
 void anland_mark_session_lost(struct anland_backend *backend);
+void anland_announce_if_ready(struct anland_backend *backend);
 int anland_handle_scene(int fd, uint32_t mask, void *data);
 int anland_handle_ready(int fd, uint32_t mask, void *data);
 

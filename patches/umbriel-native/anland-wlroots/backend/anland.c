@@ -53,6 +53,7 @@ static int frame_tick(void *data) {
 	struct anland_output *output = &backend->output;
 	anland_de_target_t target;
 	if (backend->destroying || backend->session_lost ||
+			!backend->announced ||
 			output->buffer_count == 0 ||
 			anland_de_backend_get_writable_target(backend->de, &target) != 0 ||
 			target.generation != output->generation ||
@@ -73,6 +74,8 @@ static int pump_tick(void *data) {
 	return 0;
 }
 
+static void request_output_mode(struct anland_backend *backend);
+
 static void announce_output(struct anland_backend *backend) {
 	if (backend->announced) {
 		return;
@@ -80,6 +83,15 @@ static void announce_output(struct anland_backend *backend) {
 	backend->announced = true;
 	wl_signal_emit_mutable(&backend->base.events.new_output,
 		&backend->output.base);
+}
+
+void anland_announce_if_ready(struct anland_backend *backend) {
+	if (backend->announced || backend->destroying ||
+			backend->session_lost || backend->output.buffer_count == 0) {
+		return;
+	}
+	request_output_mode(backend);
+	announce_output(backend);
 }
 
 static bool attach_sources(struct anland_backend *backend) {
@@ -139,8 +151,6 @@ static bool begin_connected_session(struct anland_backend *backend) {
 		return false;
 	}
 	backend->session_lost = false;
-	request_output_mode(backend);
-	announce_output(backend);
 	// The consumer may not have selected its first target yet. Do not fail
 	// just because no target is writable now: the ready event source will
 	// pump the scene and import buffers when the first target is published.
@@ -148,6 +158,10 @@ static bool begin_connected_session(struct anland_backend *backend) {
 	anland_dispatch_scene(backend);
 	if (!anland_device_is_connected(backend->device)) {
 		anland_mark_session_lost(backend);
+	} else if (!backend->announced) {
+		if (backend->pump_timer != NULL) {
+			wl_event_source_timer_update(backend->pump_timer, 1);
+		}
 	} else if (pump_rc != 0 && backend->pump_timer != NULL) {
 		wl_event_source_timer_update(backend->pump_timer, 1);
 	}
@@ -375,6 +389,9 @@ struct wlr_backend *wlr_anland_backend_create(struct wl_event_loop *loop,
 	if (backend->width != 0 && backend->height != 0) {
 		wlr_output_state_set_custom_mode(&state, backend->width,
 			backend->height, backend->refresh_mhz);
+	}
+	if (backend->format != 0) {
+		wlr_output_state_set_render_format(&state, backend->format);
 	}
 	backend->output.backend = backend;
 	wlr_output_init(&backend->output.base, &backend->base,

@@ -107,6 +107,7 @@ void anland_dispatch_scene(struct anland_backend *backend) {
 	if (frame && !backend->session_lost) {
 		anland_arm_frame(backend);
 	}
+	anland_announce_if_ready(backend);
 }
 
 int anland_handle_scene(int fd, uint32_t mask, void *data) {

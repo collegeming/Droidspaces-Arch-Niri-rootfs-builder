@@ -133,6 +133,9 @@ bool anland_import_buffers(struct anland_backend *backend) {
 	output->generation = target.generation;
 	backend->primary_formats_ready = false;
 	ok = true;
+	wlr_log(WLR_INFO,
+		"anland: imported %u buffers drm_format=0x%08x modifier=0x%llx",
+		count, backend->format, (unsigned long long)backend->modifier);
 
 out:
 	wlr_drm_format_set_finish(&formats);
