@@ -156,7 +156,7 @@ static bool is_own_buffer(struct anland_output *output,
 
 static const uint32_t output_states = WLR_OUTPUT_STATE_BACKEND_OPTIONAL |
 	WLR_OUTPUT_STATE_BUFFER | WLR_OUTPUT_STATE_ENABLED |
-	WLR_OUTPUT_STATE_MODE;
+	WLR_OUTPUT_STATE_MODE | WLR_OUTPUT_STATE_RENDER_FORMAT;
 
 static bool output_test(struct wlr_output *base,
 		const struct wlr_output_state *state) {
@@ -294,18 +294,12 @@ static struct wlr_swapchain *output_create_external_swapchain(
 		return NULL;
 	}
 
-	struct wlr_buffer *refs[ANLAND_DEVICE_MAX_BUFS];
+	struct wlr_buffer *buffers[ANLAND_DEVICE_MAX_BUFS];
 	for (uint32_t i = 0; i < output->buffer_count; i++) {
-		refs[i] = wlr_buffer_lock(&output->buffers[i]->base);
+		buffers[i] = &output->buffers[i]->base;
 	}
-	struct wlr_swapchain *swapchain = wlr_swapchain_create_external(width,
-		height, format, refs, output->buffer_count, anland_select_slot, output);
-	if (swapchain == NULL) {
-		for (uint32_t i = 0; i < output->buffer_count; i++) {
-			wlr_buffer_unlock(refs[i]);
-		}
-	}
-	return swapchain;
+	return wlr_swapchain_create_external(width, height, format, buffers,
+		output->buffer_count, anland_select_slot, output);
 }
 
 const struct wlr_output_impl anland_output_impl = {
