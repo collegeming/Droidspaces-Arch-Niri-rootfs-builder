@@ -1,0 +1,35 @@
+diff --git a/src/input/cursor_touch.cpp b/src/input/cursor_touch.cpp
+--- a/src/input/cursor_touch.cpp
++++ b/src/input/cursor_touch.cpp
+@@ -60,7 +60,8 @@ namespace umbriel {
+     if (InputCapture* capture = m_server->inputCapture(); capture != nullptr) {
+       capture->suspend();
+     }
+     auto* event = static_cast<wlr_touch_down_event*>(data);
++    kLog.info("touch down id={} x={} y={}", event->touch_id, event->x, event->y);
+     m_server->notifyInputActivity();
+     m_server->cancelModifierTap();
+     m_server->touchDevices().remap();
+@@ -71,11 +72,13 @@ namespace umbriel {
+     double lx = 0;
+     double ly = 0;
+     wlr_cursor_absolute_to_layout_coords(m_cursor, &event->touch->base, event->x, event->y, &lx, &ly);
+ 
+     double sx = 0;
+     double sy = 0;
+     wlr_surface* surface = nullptr;
+     LayerSurface* layer = nullptr;
+     View* view = m_server->viewAt(lx, ly, &surface, &sx, &sy, &layer);
++    kLog.info("touch down mapped id={} lx={} ly={} hasSurface={} hasView={} hasLayer={} locked={}",
++        event->touch_id, lx, ly, surface != nullptr, view != nullptr, layer != nullptr, m_server->sessionLocked());
+ 
+     // A tap in overview activates like a left click; panels keep their touch.
+@@ -115,7 +118,8 @@ namespace umbriel {
+         } else if (view != nullptr && !isXdgPopupSurface(surface)) {
+           m_server->focusView(view, FocusReason::PointerPress);
+         }
+       }
++      kLog.info("touch down notify id={} sx={} sy={}", event->touch_id, sx, sy);
+       wlr_seat_touch_notify_down(m_server->seat()->wlr(), surface, event->time_msec, event->touch_id, sx, sy);
+     }
+   }
