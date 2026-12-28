@@ -103,6 +103,10 @@ void anland_dispatch_scene(struct anland_backend *backend) {
 				ready_index < output->buffer_count) {
 			frame = true;
 		}
+		wlr_log(WLR_INFO,
+			"anland: after import: connected=%d fbcount=%d buffer_count=%u",
+			anland_device_is_connected(backend->device),
+			anland_device_fb_count(backend->device), output->buffer_count);
 	}
 	if (frame && !backend->session_lost) {
 		anland_arm_frame(backend);
