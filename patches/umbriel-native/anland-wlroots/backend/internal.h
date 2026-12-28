@@ -27,10 +27,14 @@
 #include <wlr/interfaces/wlr_output.h>
 #include <wlr/render/drm_format_set.h>
 #include <wlr/render/swapchain.h>
+#include <wlr/types/wlr_keyboard.h>
 #include <wlr/types/wlr_output.h>
+#include <wlr/types/wlr_pointer.h>
+#include <wlr/types/wlr_touch.h>
 #include <wlr/util/log.h>
 
 #define ANLAND_RECONNECT_MS 200
+#define ANLAND_INPUT_POLL_MS 5
 
 struct anland_backend;
 
@@ -77,6 +81,13 @@ struct anland_backend {
 	struct wl_event_source *pump_timer;
 	struct wl_event_source *ready_source;
 	struct wl_event_source *scene_source;
+	struct wl_event_source *input_timer;
+
+	struct wlr_keyboard keyboard;
+	struct wlr_pointer pointer;
+	struct wlr_touch touch;
+	bool input_initialized;
+	bool input_announced;
 
 	struct wlr_drm_format_set primary_formats;
 	bool primary_formats_ready;
@@ -94,6 +105,10 @@ void anland_mark_session_lost(struct anland_backend *backend);
 void anland_announce_if_ready(struct anland_backend *backend);
 int anland_handle_scene(int fd, uint32_t mask, void *data);
 int anland_handle_ready(int fd, uint32_t mask, void *data);
+void anland_input_init(struct anland_backend *backend);
+void anland_input_announce(struct anland_backend *backend);
+void anland_input_finish(struct anland_backend *backend);
+int anland_input_tick(void *data);
 
 void anland_send_frame_result(struct anland_output *output, uint32_t seq,
 	bool presented);

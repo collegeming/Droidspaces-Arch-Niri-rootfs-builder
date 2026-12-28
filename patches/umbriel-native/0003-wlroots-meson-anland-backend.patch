@@ -5,7 +5,7 @@ index 0000000..4cec118
 +++ b/backend/anland/meson.build
 @@ -0,0 +1,3 @@
 +anland_dep = dependency('display-producer', required: true)
-+wlr_files += files('anland.c', 'output.c', 'buffer.c')
++wlr_files += files('anland.c', 'output.c', 'buffer.c', 'input.c')
 +wlr_deps += anland_dep
 diff --git a/backend/meson.build b/backend/meson.build
 index ed977d3..1c0bc39 100644

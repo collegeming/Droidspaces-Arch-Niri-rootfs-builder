@@ -243,6 +243,20 @@ static bool backend_start(struct wlr_backend *base) {
 	if (backend->reconnect_source == NULL || backend->frame_timer == NULL) {
 		return false;
 	}
+	if (!backend->input_initialized) {
+		anland_input_init(backend);
+	}
+	if (!backend->input_announced) {
+		anland_input_announce(backend);
+	}
+	if (backend->input_timer == NULL) {
+		backend->input_timer =
+			wl_event_loop_add_timer(backend->loop, anland_input_tick, backend);
+	}
+	if (backend->input_timer == NULL) {
+		return false;
+	}
+	wl_event_source_timer_update(backend->input_timer, ANLAND_INPUT_POLL_MS);
 	if (!backend->session_lost &&
 			anland_device_is_connected(backend->device)) {
 		if (!backend->announced && !begin_connected_session(backend)) {
@@ -265,6 +279,11 @@ static void backend_destroy(struct wlr_backend *base) {
 		wl_event_source_remove(backend->frame_timer);
 		backend->frame_timer = NULL;
 	}
+	if (backend->input_timer != NULL) {
+		wl_event_source_remove(backend->input_timer);
+		backend->input_timer = NULL;
+	}
+	anland_input_finish(backend);
 	remove_sources(backend);
 	backend->session_lost = true;
 	anland_drop_buffers(backend);
