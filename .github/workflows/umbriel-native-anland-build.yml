@@ -159,6 +159,10 @@ jobs:
           git apply --check "$PATCH"
           git apply --stat "$PATCH" | tee -a ../umbriel-apply.log
           git apply "$PATCH"
+          PATCH="/workspace/patches/umbriel-native/0008-umbriel-skip-retry-after-build-failure.patch"
+          git apply --check "$PATCH"
+          git apply --stat "$PATCH" | tee -a ../umbriel-apply.log
+          git apply "$PATCH"
           grep -n "UMBRIEL_ANLAND_SOCKET\|UMBRIEL_HAS_ANLAND_BACKEND" \
             src/server/backend_manager.cpp meson.build | tee -a ../umbriel-apply.log
           cd /workspace/_src

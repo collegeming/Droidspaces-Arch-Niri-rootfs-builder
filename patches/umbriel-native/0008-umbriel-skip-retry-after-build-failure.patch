@@ -1,0 +1,19 @@
+diff --git a/src/output/output.cpp b/src/output/output.cpp
+--- a/src/output/output.cpp
++++ b/src/output/output.cpp
+@@ -2596,9 +2596,14 @@ namespace umbriel {
+         }
+       }
+ 
+       wlr_output_state_finish(&state);
+       m_inFrame = false;
+-      commitFailed = !commitOk;
++      // A scene-state build failure (for example a backend whose display
++      // session is being re-established and has no swapchain buffers yet)
++      // committed nothing. Do not arm the commit-retry timer in that case:
++      // it would rebuild and fail forever with no vblank to pace it. The
++      // backend schedules a fresh frame once it can present again.
++      commitFailed = built && !commitOk;
+     }
+ 
+     // Screencopy drops its lock inside the commit; image-copy sessions ask for the release frame when they end.
