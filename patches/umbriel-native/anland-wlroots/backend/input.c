@@ -105,6 +105,8 @@ static void handle_pointer_motion(struct anland_backend *backend,
 
 static void handle_pointer_button(struct anland_backend *backend,
 		const anland_device_input_t *event) {
+	wlr_log(WLR_INFO, "anland: pointer button=%u pressed=%d",
+		event->pointer_button.button, event->pointer_button.pressed);
 	struct wlr_pointer_button_event button = {
 		.pointer = &backend->pointer,
 		.time_msec = input_now_msec(),
@@ -138,6 +140,10 @@ static void handle_touch(struct anland_backend *backend,
 	int32_t touch_id = event->touch.pointer_id;
 	double x = normalized_coordinate(event->touch.x, backend->width);
 	double y = normalized_coordinate(event->touch.y, backend->height);
+	wlr_log(WLR_INFO,
+		"anland: touch action=%d id=%d raw=(%.1f,%.1f) norm=(%.4f,%.4f)",
+		event->touch.action, touch_id, (double)event->touch.x,
+		(double)event->touch.y, x, y);
 
 	switch (event->touch.action) {
 	case ANLAND_DEVICE_ACTION_DOWN: {
