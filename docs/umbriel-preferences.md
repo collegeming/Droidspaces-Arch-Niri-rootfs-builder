@@ -56,7 +56,7 @@ Umbriel 1.1.0 的 include 语义（`docs_user_configuration.md`）：include 先
 | 原 niri 偏好 | 现状与原因 |
 | --- | --- |
 | `niri_inject_binds` 的额外快捷键与 niri 内置键位（原 138 条） | **未迁移**。Umbriel `keybinds` 是另一套 action 模型，且定义 `[keybinds]` 会整体替换内置键位表；不把 KDL 行自动翻译，继续使用 Umbriel 内置键位。需要时人工按 Umbriel action 逐条重写。 |
-| 输出 `scale 2`（`OUTPUT_SCALE=2`） | P1 嵌套场景：`umbriel-p1.toml` 主配置写入 `[output."WL-1"] scale = 2.0`，外层 niri `anland-0` 由 `configure_umbriel_outer_config` 固定为 `scale 1`，使 WL-1 获得 3408x2272 模式并以 1704x1136 逻辑尺寸 2x 渲染，外层按 1:1 呈现。原生 Anland 配置 `/etc/umbriel-native-desktop.toml` 写入 `[output."ANLAND-1"] scale = 2.0`（连接器名已由设备日志与 `umbriel outputs` 确认）。其他输出仍按 `umbriel outputs` 实测后配置；受管 TOML 片段不写输出规则。 |
+| 输出 `scale 2`（`OUTPUT_SCALE=2`） | P1 嵌套场景：`umbriel-p1.toml` 主配置写入 `[output."WL-1"] scale = 2.0`，外层 niri `anland-0` 由 `configure_umbriel_outer_config` 固定为 `scale 1`，使 WL-1 获得 3408x2272 模式并以 1704x1136 逻辑尺寸 2x 渲染，外层按 1:1 呈现。原生 Anland 配置 `/etc/umbriel-native-desktop.toml` 的 `[output."ANLAND-1"] scale = 2.0` 在设备实测中于重连后触发 zink `EGL_BAD_ALLOC` 与重连循环，当前保持 `scale = 1.0`，待后续定位。其他输出仍按 `umbriel outputs` 实测后配置；受管 TOML 片段不写输出规则。 |
 | `background-color "transparent"` | 未映射；Umbriel 无对应键。 |
 | `window-rule draw-border-with-background false` | 未映射；Umbriel 无对应键。 |
 | shadow `spread 6`、`draw-behind-window false`、活动/非活动双色（`#b6c7e795` / `#00000045`） | 未映射；Umbriel 只有 `enabled/softness/offset_x/offset_y` 与单一 `colors.shadow`。 |
