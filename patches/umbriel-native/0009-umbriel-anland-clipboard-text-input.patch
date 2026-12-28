@@ -1,5 +1,5 @@
 diff --git a/src/input/seat.cpp b/src/input/seat.cpp
-index 923fe93..ae2e961 100644
+index 923fe93..078a2e5 100644
 --- a/src/input/seat.cpp
 +++ b/src/input/seat.cpp
 @@ -8,7 +8,134 @@
@@ -145,7 +145,7 @@ index 923fe93..ae2e961 100644
      m_toplevelDrags.reset();
      for (auto* listener : {&m_dragFocus, &m_dragDrop, &m_dragModifierClientDestroy}) {
        if (listener->link.next != nullptr) {
-@@ -308,9 +436,196 @@ namespace umbriel {
+@@ -308,9 +436,200 @@ namespace umbriel {
  
    void Seat::handleRequestSetSelection(void* data) {
      auto* event = static_cast<wlr_seat_request_set_selection_event*>(data);
@@ -195,16 +195,18 @@ index 923fe93..ae2e961 100644
 +      return;
 +    }
 +    wlr_seat_set_selection(m_seat, &source->base, wl_display_next_serial(m_server->display()));
++    wlr_log(WLR_INFO, "anland clipboard: published %zu bytes from Android", text.size());
 +  }
 +
 +  void Seat::startClipboardRead(wlr_data_source* source) {
 +    const char* preferred[] = {"text/plain;charset=utf-8", "text/plain", "UTF8_STRING"};
 +    const char* chosen = nullptr;
 +    for (const char* want : preferred) {
-+      char** mime = nullptr;
-+      wl_array_for_each(mime, &source->mime_types) {
-+        if (*mime != nullptr && strcasecmp(*mime, want) == 0) {
-+          chosen = *mime;
++      auto* const mimes = static_cast<char**>(source->mime_types.data);
++      const size_t count = source->mime_types.size / sizeof(char*);
++      for (size_t i = 0; i < count; ++i) {
++        if (mimes[i] != nullptr && strcasecmp(mimes[i], want) == 0) {
++          chosen = mimes[i];
 +          break;
 +        }
 +      }
@@ -336,7 +338,9 @@ index 923fe93..ae2e961 100644
 +    if (wlr_anland_backend_send_clipboard(
 +            m_server->backend(), text.data(), static_cast<uint32_t>(text.size())
 +        ) != 0) {
-+      wlr_log(WLR_ERROR, "anland clipboard: failed to queue clipboard for Android");
++      wlr_log(WLR_ERROR, "anland clipboard: failed to send clipboard to Android");
++    } else {
++      wlr_log(WLR_INFO, "anland clipboard: forwarded %zu bytes to Android", text.size());
      }
 +#else
 +    (void)text;
