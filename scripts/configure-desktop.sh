@@ -211,6 +211,12 @@ configure_umbriel_outer_config() {
     # Seed the verified output block and ensure the files exist.
     configure_niri_tray_autostart "$username"
     configure_niri_output_config_all "$username"
+    # P1 nested Umbriel renders its WL-1 output at 2x into a 3408x2272 buffer.
+    # Keep the outer niri host at scale 1 so that buffer maps 1:1 to the
+    # physical Anland output instead of upscaling an 1704x1136 render.
+    for target in "${targets[@]}"; do
+        OUTPUT_SCALE=1 configure_niri_output_config "$target"
+    done
 
     for target in "${targets[@]}"; do
         [[ -f "$target" ]] || continue

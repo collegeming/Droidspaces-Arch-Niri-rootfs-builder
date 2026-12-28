@@ -17,6 +17,12 @@ MESA_LOADER_DRIVER_OVERRIDE = "llvmpipe"
 [appearance.blur]
 radius = 3
 
+# The outer niri host runs at scale 1 so the nested WL-1 output receives a
+# 3408x2272 mode. Keep the desktop at 1704x1136 logical pixels and render
+# clients at 2x so the physical Anland panel receives crisp 1:1 pixels.
+[output."WL-1"]
+scale = 2.0
+
 # 可选偏好层：受管片段（step_umbriel 从 scripts/preferences/assets/umbriel 安装）
 # 与用户覆盖 ~/.config/umbriel/preferences.toml。二者都缺失时静默忽略，P1 仍按
 # 本文件启动。Umbriel 先应用 include、最后应用主配置，因此上面的 autostart 与
