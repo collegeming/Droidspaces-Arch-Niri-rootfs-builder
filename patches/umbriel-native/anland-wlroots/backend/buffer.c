@@ -25,9 +25,14 @@ size_t anland_select_slot(void *data) {
 	struct anland_output *output = &backend->output;
 	anland_de_target_t target;
 	if (anland_de_backend_get_writable_target(backend->de, &target) != 0) {
+		anland_de_target_t diag = {0};
+		int diag_rc = anland_de_backend_get_target(backend->de, &diag);
 		wlr_log(WLR_ERROR,
-			"anland: swapchain slot unavailable: no writable target (generation=%llu buffers=%u)",
-			(unsigned long long)output->generation, output->buffer_count);
+			"anland: swapchain slot unavailable: no writable target (generation=%llu buffers=%u get_target_rc=%d diag_gen=%llu diag_idx=%u diag_count=%u current=%d fbcount=%d)",
+			(unsigned long long)output->generation, output->buffer_count,
+			diag_rc, (unsigned long long)diag.generation, diag.index, diag.count,
+			anland_device_current_fb_raw(backend->device),
+			anland_device_fb_count(backend->device));
 		return SIZE_MAX;
 	}
 	if (target.generation != output->generation ||
