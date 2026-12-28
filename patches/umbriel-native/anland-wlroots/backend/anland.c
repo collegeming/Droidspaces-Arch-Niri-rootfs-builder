@@ -172,7 +172,9 @@ static bool begin_connected_session(struct anland_backend *backend) {
 		backend->output.buffer_count);
 	anland_dispatch_scene(backend);
 	if (anland_device_is_connected(backend->device)) {
-		anland_audio_set_fd(anland_device_audio_fd(backend->device));
+		int audio_fd = anland_device_audio_fd(backend->device);
+		wlr_log(WLR_INFO, "anland: audio fd=%d", audio_fd);
+		anland_audio_set_fd(audio_fd);
 	} else {
 		anland_audio_set_fd(-1);
 	}
@@ -307,6 +309,7 @@ static bool backend_start(struct wlr_backend *base) {
 			wlr_log(WLR_ERROR, "anland: failed to start audio engine");
 		} else {
 			backend->audio_started = true;
+			wlr_log(WLR_INFO, "anland: audio engine started");
 		}
 	}
 	if (!backend->session_lost &&
