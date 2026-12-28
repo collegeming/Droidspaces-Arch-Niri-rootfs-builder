@@ -91,6 +91,13 @@ static void handle_key(struct anland_backend *backend,
 
 static void handle_pointer_motion(struct anland_backend *backend,
 		const anland_device_input_t *event) {
+	static bool logged_motion;
+	if (!logged_motion && (event->pointer_motion.dx != 0.0 ||
+			event->pointer_motion.dy != 0.0)) {
+		wlr_log(WLR_INFO, "anland: first pointer motion dx=%.2f dy=%.2f",
+			event->pointer_motion.dx, event->pointer_motion.dy);
+		logged_motion = true;
+	}
 	struct wlr_pointer_motion_event motion = {
 		.pointer = &backend->pointer,
 		.time_msec = input_now_msec(),
@@ -120,6 +127,9 @@ static void handle_pointer_button(struct anland_backend *backend,
 
 static void handle_pointer_axis(struct anland_backend *backend,
 		const anland_device_input_t *event) {
+	wlr_log(WLR_INFO, "anland: pointer axis=%u value=%.2f discrete=%.2f",
+		event->pointer_axis.axis, event->pointer_axis.value,
+		event->pointer_axis.discrete);
 	struct wlr_pointer_axis_event axis = {
 		.pointer = &backend->pointer,
 		.time_msec = input_now_msec(),
