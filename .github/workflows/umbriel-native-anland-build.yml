@@ -308,15 +308,27 @@ jobs:
           install -m 0755 patches/umbriel-native/stage/tools/native-stage-probe.sh "$STAGE/tools/native-stage-probe.sh"
           install -m 0644 patches/umbriel-native/stage/etc/umbriel-native-test.toml "$STAGE/etc/umbriel-native-test.toml"
           install -m 0644 patches/umbriel-native/stage/etc/umbriel-smoke.toml "$STAGE/etc/umbriel-smoke.toml"
+          mkdir -p "$STAGE/deploy"
+          install -m 0755 scripts/umbriel/native/install-native-stage.sh "$STAGE/deploy/install-native-stage.sh"
+          install -m 0755 scripts/umbriel/native/install-native-session.sh "$STAGE/deploy/install-native-session.sh"
+          install -m 0755 scripts/umbriel/native/umbriel-native-desktop "$STAGE/deploy/umbriel-native-desktop"
+          install -m 0644 scripts/umbriel/native/umbriel-native-session.service "$STAGE/deploy/umbriel-native-session.service"
+          install -m 0644 scripts/umbriel/native/umbriel-native-desktop.toml "$STAGE/deploy/umbriel-native-desktop.toml"
           bash -n "$STAGE/tools/native-stage-run.sh"
           bash -n "$STAGE/tools/native-stage-probe.sh"
+          bash -n "$STAGE/deploy/install-native-stage.sh"
+          bash -n "$STAGE/deploy/install-native-session.sh"
+          bash -n "$STAGE/deploy/umbriel-native-desktop"
           (
             cd "$STAGE"
             sha256sum \
               bin/umbriel bin/egl-device-probe \
               lib/libwlroots-0.20.so lib/libdisplay_producer.so \
               tools/native-stage-run.sh tools/native-stage-probe.sh \
-              etc/umbriel-native-test.toml etc/umbriel-smoke.toml > SHA256SUMS
+              etc/umbriel-native-test.toml etc/umbriel-smoke.toml \
+              deploy/install-native-stage.sh deploy/install-native-session.sh \
+              deploy/umbriel-native-desktop deploy/umbriel-native-session.service \
+              deploy/umbriel-native-desktop.toml > SHA256SUMS
           )
           tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
             -czf "_src/umbriel-native-stage-${GITHUB_RUN_ID}.tar.gz" \

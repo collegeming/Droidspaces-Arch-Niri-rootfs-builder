@@ -1,0 +1,27 @@
+# Native Anland Umbriel candidate desktop configuration.
+# Compositor: zink -> MaliBridge (from the session launcher).
+# Clients: llvmpipe via wl_shm until the MaliBridge client dmabuf black-window
+# issue is fixed; Noctalia and kitty start with this fallback.
+[general]
+show_cheatsheet = false
+autostart = ["/usr/local/bin/umbriel-nested-shell", "/usr/bin/kitty"]
+
+[appearance.blur]
+radius = 3
+
+[environment]
+LIBGL_ALWAYS_SOFTWARE = "1"
+GALLIUM_DRIVER = "llvmpipe"
+MESA_LOADER_DRIVER_OVERRIDE = "llvmpipe"
+
+# Native Anland presents a 3408x2272 physical buffer directly. The verified
+# default is scale = 1.0; scale = 2.0 triggered EGL_BAD_ALLOC and reconnect
+# churn after reconnect and is not enabled here.
+[output."ANLAND-1"]
+scale = 1.0
+
+[include.optional]
+files = [
+  "/usr/local/share/droidspaces/umbriel-preferences.toml",
+  "~/.config/umbriel/preferences.toml",
+]

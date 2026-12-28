@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Native Anland Umbriel candidate desktop session.
+# This is a separate service from desktop-session.service; starting it is the
+# explicit switch, stopping it and starting desktop-session.service is rollback.
+set -euo pipefail
+
+export HOME=/home/colle
+export USER=colle
+export LOGNAME=colle
+export XDG_RUNTIME_DIR=/run/user/1000
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin
+export TMPDIR=/tmp
+export XDG_CURRENT_DESKTOP=umbriel
+export XDG_SESSION_DESKTOP=umbriel
+export XDG_SESSION_TYPE=wayland
+
+export VKBRIDGE_SOCKET=/opt/mb-sock/mali.sock
+export VK_DRIVER_FILES=/opt/mali-stack/current/share/vulkan/icd.d/droidbridge-format.json
+export VKBRIDGE_LOG_LEVEL=1
+export LD_LIBRARY_PATH=/opt/umbriel-native/current/lib:/opt/mali-stack/current/lib
+export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+export MESA_LOADER_DRIVER_OVERRIDE=zink
+export GALLIUM_DRIVER=zink
+export WLR_RENDER_DRM_DEVICE=/dev/dri/card0
+export WLR_RENDERER_ALLOW_SOFTWARE=1
+export UMBRIEL_ANLAND_SOCKET=/run/display.sock
+export LD_PRELOAD=/usr/local/libexec/umbriel-p0/libumbriel-card0-render-node.so
+
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S /run/user/1000/bus ]; then
+	export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/1000/bus"
+fi
+
+unset WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY WLR_BACKENDS UMBRIEL_SOCKET \
+	LIBGL_ALWAYS_SOFTWARE LIBGL_KOPPER_DISABLE
+
+# Do not wrap the compositor in stdbuf: stdbuf rewrites LD_PRELOAD, which would
+# replace the card0 render-node shim while the compositor runs.
+#
+# Run the compositor as a child of this wrapper instead of exec'ing it. Umbriel
+# enables `systemd-run --user --scope` isolation for launched applications only
+# when SYSTEMD_EXEC_PID equals its own PID. In this system-service context with
+# PAMName=login, the user manager has no session-c<id>.scope, so every app scope
+# creation fails closed and autostart clients never run. As a child, Umbriel
+# falls back to launching clients with ordinary fork/exec. The wrapper remains
+# the systemd main process and exits with the compositor's status.
+/opt/umbriel-native/current/bin/umbriel -c /etc/umbriel-native-desktop.toml

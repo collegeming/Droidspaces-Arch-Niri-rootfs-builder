@@ -1,0 +1,23 @@
+[Unit]
+Description=Umbriel native Anland candidate desktop session
+After=network.target
+Wants=user@1000.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=1000
+PAMName=login
+WorkingDirectory=~
+EnvironmentFile=-/etc/environment
+ExecStartPre=+/usr/bin/sh -c 'mkdir -p /dev/dri; [ -e /dev/dri/card0 ] || mknod /dev/dri/card0 c 226 0; chmod 666 /dev/dri/card0'
+ExecStartPre=/usr/local/bin/wait-for-mali-bridge 30
+ExecStart=/usr/local/bin/umbriel-native-desktop
+StandardOutput=append:/tmp/umbriel-native-session.log
+StandardError=append:/tmp/umbriel-native-session.log
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target
