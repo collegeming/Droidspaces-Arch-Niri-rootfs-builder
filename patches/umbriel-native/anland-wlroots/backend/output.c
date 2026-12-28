@@ -335,7 +335,7 @@ static struct wlr_swapchain *output_create_external_swapchain(
 		buffers[i] = &output->buffers[i]->base;
 	}
 	return wlr_swapchain_create_external(width, height, format, buffers,
-		output->buffer_count, anland_select_slot, output);
+		output->buffer_count, anland_select_slot, backend);
 }
 
 const struct wlr_output_impl anland_output_impl = {
