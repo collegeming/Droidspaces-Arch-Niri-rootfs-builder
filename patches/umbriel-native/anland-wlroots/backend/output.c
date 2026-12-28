@@ -111,7 +111,6 @@ void anland_dispatch_scene(struct anland_backend *backend) {
 	if (frame && !backend->session_lost) {
 		anland_arm_frame(backend);
 	}
-	anland_announce_if_ready(backend);
 }
 
 int anland_handle_scene(int fd, uint32_t mask, void *data) {
@@ -125,6 +124,7 @@ int anland_handle_scene(int fd, uint32_t mask, void *data) {
 		return 0;
 	}
 	anland_dispatch_scene(backend);
+	anland_announce_if_ready(backend);
 	return 0;
 }
 
@@ -140,6 +140,7 @@ int anland_handle_ready(int fd, uint32_t mask, void *data) {
 	}
 	int rc = anland_de_backend_pump(backend->de, 0);
 	anland_dispatch_scene(backend);
+	anland_announce_if_ready(backend);
 	if (!anland_device_is_connected(backend->device)) {
 		anland_mark_session_lost(backend);
 	} else if (rc != 0 && backend->pump_timer != NULL) {

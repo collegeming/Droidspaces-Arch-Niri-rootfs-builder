@@ -156,6 +156,7 @@ static bool begin_connected_session(struct anland_backend *backend) {
 	// pump the scene and import buffers when the first target is published.
 	int pump_rc = anland_de_backend_pump(backend->de, 0);
 	anland_dispatch_scene(backend);
+	anland_announce_if_ready(backend);
 	if (!anland_device_is_connected(backend->device)) {
 		anland_mark_session_lost(backend);
 	} else if (!backend->announced) {
