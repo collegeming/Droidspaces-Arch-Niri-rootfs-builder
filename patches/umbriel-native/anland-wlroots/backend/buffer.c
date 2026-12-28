@@ -5,6 +5,12 @@ static void buffer_destroy(struct wlr_buffer *base) {
 	if (buffer->attrs.fd[0] >= 0) {
 		close(buffer->attrs.fd[0]);
 	}
+	// Announce destruction so observers drop per-buffer state. In particular,
+	// the scene damage ring keys its records by wlr_buffer pointer. Without
+	// this notification old records survive; a later reconnect can reuse the
+	// same allocation address and inherit stale partial damage, leaving static
+	// layers (the Noctalia wallpaper) black on freshly imported Anland buffers.
+	wlr_buffer_finish(base);
 	free(buffer);
 }
 
