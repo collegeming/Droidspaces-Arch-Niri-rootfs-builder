@@ -165,6 +165,9 @@ static bool output_test(struct wlr_output *base,
 	struct anland_output *output = wl_container_of(base, output, base);
 	struct anland_backend *backend = output->backend;
 	if (state->committed & ~output_states) {
+		wlr_log(WLR_ERROR,
+			"anland: test rejected unsupported state bits 0x%x (committed=0x%x)",
+			state->committed & ~output_states, state->committed);
 		return false;
 	}
 	if ((state->committed & WLR_OUTPUT_STATE_MODE) &&
@@ -172,6 +175,7 @@ static bool output_test(struct wlr_output *base,
 			state->custom_mode.width != (int32_t)backend->width ||
 			state->custom_mode.height != (int32_t)backend->height ||
 			state->custom_mode.refresh != (int32_t)backend->refresh_mhz)) {
+		wlr_log(WLR_ERROR, "anland: test rejected mode");
 		return false;
 	}
 	// Umbriel always stages an SDR render format; only the imported Anland
@@ -179,25 +183,35 @@ static bool output_test(struct wlr_output *base,
 	// silently rendering into a mismatched buffer.
 	if ((state->committed & WLR_OUTPUT_STATE_RENDER_FORMAT) &&
 			state->render_format != backend->format) {
+		wlr_log(WLR_ERROR,
+			"anland: test rejected render_format 0x%08x (backend 0x%08x)",
+			state->render_format, backend->format);
 		return false;
 	}
 	if ((state->committed & WLR_OUTPUT_STATE_COLOR_TRANSFORM) &&
 			state->color_transform != NULL) {
+		wlr_log(WLR_ERROR, "anland: test rejected non-NULL color transform");
 		return false;
 	}
 	if ((state->committed & WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED) &&
 			state->adaptive_sync_enabled) {
+		wlr_log(WLR_ERROR, "anland: test rejected adaptive sync enabled");
 		return false;
 	}
 	if ((state->committed & WLR_OUTPUT_STATE_TRANSFORM) &&
 			state->transform != WL_OUTPUT_TRANSFORM_NORMAL) {
+		wlr_log(WLR_ERROR, "anland: test rejected non-normal transform");
 		return false;
 	}
 	if ((state->committed & WLR_OUTPUT_STATE_SCALE) && state->scale <= 0.0f) {
+		wlr_log(WLR_ERROR, "anland: test rejected non-positive scale");
 		return false;
 	}
 	if (state->committed & WLR_OUTPUT_STATE_BUFFER) {
 		if (state->buffer == NULL || !is_own_buffer(output, state->buffer)) {
+			wlr_log(WLR_ERROR,
+				"anland: test rejected foreign buffer %p (own buffers=%u)",
+				(void *)state->buffer, output->buffer_count);
 			return false;
 		}
 	}

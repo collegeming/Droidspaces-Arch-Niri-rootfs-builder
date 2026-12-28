@@ -24,14 +24,28 @@ size_t anland_select_slot(void *data) {
 	struct anland_backend *backend = data;
 	struct anland_output *output = &backend->output;
 	anland_de_target_t target;
-	if (anland_de_backend_get_writable_target(backend->de, &target) != 0 ||
-			target.generation != output->generation ||
+	if (anland_de_backend_get_writable_target(backend->de, &target) != 0) {
+		wlr_log(WLR_ERROR,
+			"anland: swapchain slot unavailable: no writable target (generation=%llu buffers=%u)",
+			(unsigned long long)output->generation, output->buffer_count);
+		return SIZE_MAX;
+	}
+	if (target.generation != output->generation ||
 			target.count != output->buffer_count ||
 			target.index >= output->buffer_count) {
+		wlr_log(WLR_ERROR,
+			"anland: swapchain target mismatch (gen %llu/%llu count %u/%u index %u)",
+			(unsigned long long)target.generation,
+			(unsigned long long)output->generation,
+			target.count, output->buffer_count, target.index);
 		return SIZE_MAX;
 	}
 	struct anland_buffer *buffer = output->buffers[target.index];
 	if (buffer == NULL || buffer->submitted) {
+		wlr_log(WLR_ERROR,
+			"anland: swapchain target %u unavailable (buffer=%p submitted=%d)",
+			target.index, (void *)buffer,
+			buffer != NULL ? buffer->submitted : -1);
 		return SIZE_MAX;
 	}
 	return target.index;
