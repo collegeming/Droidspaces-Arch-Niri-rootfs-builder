@@ -90,7 +90,15 @@ void anland_announce_if_ready(struct anland_backend *backend) {
 			backend->session_lost || backend->output.buffer_count == 0) {
 		return;
 	}
+	wlr_log(WLR_INFO,
+		"anland: announce_if_ready enter: buffered=%d fbcount=%d buffer_count=%u",
+		anland_device_is_connected(backend->device),
+		anland_device_fb_count(backend->device), backend->output.buffer_count);
 	request_output_mode(backend);
+	wlr_log(WLR_INFO,
+		"anland: after request_output_mode: buffered=%d fbcount=%d buffer_count=%u",
+		anland_device_is_connected(backend->device),
+		anland_device_fb_count(backend->device), backend->output.buffer_count);
 	announce_output(backend);
 }
 
