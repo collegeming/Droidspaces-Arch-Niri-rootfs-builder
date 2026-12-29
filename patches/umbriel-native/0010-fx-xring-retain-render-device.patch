@@ -1,0 +1,38 @@
+--- a/umbrielfx/render/fx_renderer/fx_renderer.c
++++ b/umbrielfx/render/fx_renderer/fx_renderer.c
+@@ -19,4 +19,7 @@
+ #include <assert.h>
+ #include <drm_fourcc.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <sys/sysmacros.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -460,3 +463,20 @@
+   struct wlr_egl* egl = gbm_only ? wlr_egl_create_with_drm_fd_gbm(drm_fd) : wlr_egl_create_with_drm_fd(drm_fd);
++  struct wlr_renderer* renderer = egl != NULL ? fx_renderer_create_egl(egl) : NULL;
++  // The XRING bridge EGL device has no renderD node and no GBM device.
++  // Keep the original CLOEXEC card fd only on the opt-in Kopper path.
++  // This supplies Wayland feedback, not syncobj or scanout capabilities.
++  const char* retain = getenv("UMBRIEL_XRING_DMABUF");
++  const char* device = getenv("WLR_RENDER_DRM_DEVICE");
++  const char* index = getenv("UMBRIEL_EGL_DEVICE_INDEX");
++  if (renderer && own_drm_fd && !gbm_only && drm_fd >= 0 && retain && strcmp(retain, "1") == 0
++      && device && strcmp(device, "/dev/dri/card0") == 0 && index && strcmp(index, "0") == 0
++      && fx_get_drm_fd(renderer) < 0) {
++    struct stat st;
++    if (fstat(drm_fd, &st) == 0 && S_ISCHR(st.st_mode) && st.st_rdev == makedev(226, 0)) {
++      fx_get_renderer(renderer)->drm_fd = drm_fd;
++      own_drm_fd = false; // fx_destroy closes the retained descriptor.
++      wlr_log(WLR_INFO, "XRING: retained card0 for linux-dmabuf feedback");
++    }
++  }
+   if (own_drm_fd && drm_fd >= 0) {
+     close(drm_fd);
+@@ -466,6 +486,4 @@
+     return NULL;
+   }
+-
+-  struct wlr_renderer* renderer = fx_renderer_create_egl(egl);
+   if (!renderer) {
+     wlr_log(WLR_ERROR, "Failed to create the FX renderer");
