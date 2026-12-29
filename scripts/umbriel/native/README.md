@@ -10,7 +10,7 @@
 | `install-native-session.sh` | 把本目录的 wrapper、systemd unit 与配置文件安装到目标 rootfs；不启动、不启用服务。 |
 | `umbriel-native-desktop` | 以子进程方式运行 Umbriel，保留 card0 render-node 的 `LD_PRELOAD`，避免系统服务上下文下 `systemd-run --user --scope` 失败。 |
 | `umbriel-native-session.service` | 候选服务单元。 |
-| `umbriel-native-desktop.toml` | 候选桌面配置；`ANLAND-1` 输出缩放默认 `scale = 1.0`，autostart 为 `umbriel-nested-shell` 与 `kitty`。 |
+| `umbriel-native-desktop.toml` | `ANLAND-1` 默认缩放 200%，启动 `umbriel-nested-shell` 与 `kitty`。 |
 
 ## 安装
 
@@ -35,6 +35,17 @@ systemctl start umbriel-native-session.service
 
 两个服务不得同时启动。正常使用时保持 `desktop-session.service` 为默认服务与回退路径。
 
+## 合成器的 Mesa 选项
+
+默认使用发行版 Mesa。要单独测试 Kopper，在原生服务的临时 systemd drop-in 中写入下列配置，重载单元后按上面的顺序切换会话。退出测试时停止原生服务，仅移除测试用的 drop-in，再执行 `systemctl daemon-reload`。不要把这些变量写进系统全局环境。
+
+```ini
+[Service]
+Environment=UMBRIEL_NATIVE_MESA=kopper
+```
+
+Kopper 需要带 EGL 设备选择补丁的 Umbriel。启动器选择设备 0，允许带软件标志的 EGL 设备，并保留 `/opt/mali-stack/current/lib` 下的 GBM 兼容库。缺少该库时，即使日志显示 Mali，内部特效缓冲也可能因导入尺寸不匹配而黑屏。验收时核对 `GL renderer`、`umbriel outputs --json` 的提交计数和实际画面。普通应用由 `[environment]` 指定发行版 EGL，避免 kitty 继承合成器的 Kopper 驱动。
+
 ## 回退
 
 ```bash
@@ -47,5 +58,5 @@ systemctl start desktop-session.service
 ## 已知边界
 
 - staging 包只包含 `/opt/umbriel-native` 下的候选运行文件与 `deploy/` 模板；`install-native-stage.sh` 只写 `/opt/umbriel-native` 与 `/usr/local/bin/umbriel-native-session`。
-- 截至 2026-12-29，原生候选已验证显示、触摸、剪贴板文本往返与 0.3 s/3 s 单音扬声器输出；输出 `scale = 2.0` 重连时的 `EGL_BAD_ALLOC` 与重连异常、麦克风采集、富文本/图片剪贴板、Android 输入法 text-input-v3 提交、指针 motion/button 与长时间稳定性仍未验收。
+- MiPad9PM 的发行版 Mesa 原生会话已通过两轮 200% 缩放重连。Kopper 仅作候选，不能把发行版 Mesa 的重连结果当作它的长稳结论。单字符输入法提交、纯文本剪贴板和扬声器抽检不覆盖中文组合输入、富文本或多小时负载。
 - 候选服务使用独立的 `/etc/umbriel-native-desktop.toml` 与 `/etc/systemd/system/umbriel-native-session.service`；部署前请确认目标 rootfs 已具备 `/usr/local/bin/wait-for-mali-bridge`、MaliBridge 与 `umbriel-nested-shell`。

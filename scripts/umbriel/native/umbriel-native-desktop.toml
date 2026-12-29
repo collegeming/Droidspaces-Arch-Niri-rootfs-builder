@@ -10,15 +10,17 @@ autostart = ["/usr/local/bin/umbriel-nested-shell", "/usr/bin/kitty"]
 radius = 3
 
 [environment]
+# The Kopper vendor is for the compositor, not llvmpipe clients such as kitty.
+__EGL_VENDOR_LIBRARY_FILENAMES = "/usr/share/glvnd/egl_vendor.d/50_mesa.json"
+LD_LIBRARY_PATH = "/usr/lib"
+LD_PRELOAD = ""
 LIBGL_ALWAYS_SOFTWARE = "1"
 GALLIUM_DRIVER = "llvmpipe"
 MESA_LOADER_DRIVER_OVERRIDE = "llvmpipe"
 
-# Native Anland presents a 3408x2272 physical buffer directly. The verified
-# default is scale = 1.0; scale = 2.0 triggered EGL_BAD_ALLOC and reconnect
-# churn after reconnect and is not enabled here.
+# 3408x2272 physical, 1704x1136 logical on MiPad9PM.
 [output."ANLAND-1"]
-scale = 1.0
+scale = 2.0
 
 [include.optional]
 files = [

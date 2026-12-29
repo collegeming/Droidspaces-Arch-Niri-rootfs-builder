@@ -1,0 +1,45 @@
+Subject: [PATCH] backend/wayland: don't finish input devices before backend start
+
+Initial registry roundtrips can provide wl_touch and wl_keyboard proxies
+before backend_start initializes the corresponding wlr devices. Releasing
+the proxies is necessary, but finishing a zeroed device emits its destroy
+signal through an uninitialized list. Mirror the existing keyboard teardown
+guard for touch and for capability loss during those roundtrips.
+
+diff --git a/backend/wayland/seat.c b/backend/wayland/seat.c
+--- a/backend/wayland/seat.c
++++ b/backend/wayland/seat.c
+@@ -276,7 +276,10 @@ bool create_wl_seat(struct wl_seat *wl_seat, struct wlr_wl_backend *wl,
+ void destroy_wl_seat(struct wlr_wl_seat *seat) {
+ 	if (seat->wl_touch) {
+ 		wl_touch_release(seat->wl_touch);
+-		wlr_touch_finish(&seat->wlr_touch);
++
++		if (seat->backend->started) {
++			wlr_touch_finish(&seat->wlr_touch);
++		}
+ 	}
+ 	if (seat->wl_pointer) {
+ 		finish_seat_pointer(seat);
+@@ -347,7 +350,9 @@ static void seat_handle_capabilities(void *data, struct wl_seat *wl_seat,
+ 		wlr_log(WLR_DEBUG, "seat '%s' dropping keyboard", seat->name);
+ 
+ 		wl_keyboard_release(seat->wl_keyboard);
+-		wlr_keyboard_finish(&seat->wlr_keyboard);
++		if (backend->started) {
++			wlr_keyboard_finish(&seat->wlr_keyboard);
++		}
+ 
+ 		seat->wl_keyboard = NULL;
+ 	}
+@@ -364,7 +369,9 @@ static void seat_handle_capabilities(void *data, struct wl_seat *wl_seat,
+ 		wlr_log(WLR_DEBUG, "seat '%s' dropping touch", seat->name);
+ 
+ 		wl_touch_release(seat->wl_touch);
+-		wlr_touch_finish(&seat->wlr_touch);
++		if (backend->started) {
++			wlr_touch_finish(&seat->wlr_touch);
++		}
+ 		seat->wl_touch = NULL;
+ 	}
+ }

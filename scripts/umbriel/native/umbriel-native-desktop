@@ -33,6 +33,23 @@ fi
 unset WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY WLR_BACKENDS UMBRIEL_SOCKET \
 	LIBGL_ALWAYS_SOFTWARE LIBGL_KOPPER_DISABLE
 
+# Optional compositor-only Kopper profile. Keep the bridge GBM shim ahead
+# of system GBM: the FX scratch DMA-BUF must use a compatible linear layout.
+case ${UMBRIEL_NATIVE_MESA:-distro} in
+	distro) unset UMBRIEL_EGL_DEVICE_INDEX ;;
+	kopper)
+		kopper=/opt/mali-stack/current/mesa/kopper
+		for file in "$kopper/default-egl-vendor.json" "$kopper/candidate/usr/lib/libEGL_mesa.so.0" \
+			/opt/mali-stack/current/lib/libgbm.so.1; do
+			[[ -r $file ]] || { echo "Missing Kopper prerequisite: $file" >&2; exit 1; }
+		done
+		export LD_LIBRARY_PATH=/opt/umbriel-native/current/lib:$kopper/candidate/usr/lib:/opt/mali-stack/current/lib
+		export __EGL_VENDOR_LIBRARY_FILENAMES=$kopper/default-egl-vendor.json
+		export LIBGL_KOPPER_DISABLE=false UMBRIEL_EGL_DEVICE_INDEX=0
+		;;
+	*) echo 'UMBRIEL_NATIVE_MESA must be distro or kopper' >&2; exit 2 ;;
+esac
+
 # Do not wrap the compositor in stdbuf: stdbuf rewrites LD_PRELOAD, which would
 # replace the card0 render-node shim while the compositor runs.
 #
