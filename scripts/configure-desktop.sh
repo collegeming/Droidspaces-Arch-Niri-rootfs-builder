@@ -230,6 +230,53 @@ configure_umbriel_outer_config() {
         ' "$target" > "$tmp"
         cat "$tmp" > "$target"
         rm -f "$tmp"
+        # Disable outer niri's Mod+/Super+ bindings while it is only the P1
+        # transport host. Otherwise Super+T starts a terminal on the outer niri
+        # (at its 1x scale, outside Umbriel) and the inner Umbriel never sees
+        # Super shortcuts. Keep hardware keys, lock/orca and emergency exit.
+        tmp="$(mktemp)"
+        awk '
+            function bcount(s, t, a, b) {
+                t = s
+                sub(/\/\/.*$/, "", t)
+                a = gsub(/\{/, "", t)
+                b = gsub(/\}/, "", t)
+                return a - b
+            }
+            {
+                if (!inbinds) {
+                    if ($0 ~ /^[[:space:]]*binds[[:space:]]*\{/) {
+                        inbinds = 1; depth = 1; inentry = 0; skip = 0
+                    }
+                    print; next
+                }
+                if (!inentry) {
+                    if ($0 ~ /^[[:space:]]*}/) { inbinds = 0; print; next }
+                    if ($0 ~ /^[[:space:]]*$/ || $0 ~ /^[[:space:]]*\/\//) { print; next }
+                    token = $0
+                    sub(/^[[:space:]]+/, "", token)
+                    sub(/[[:space:]\{].*$/, "", token)
+                    skip = (token ~ /^(Mod|Super)\+/ && token != "Super+Alt+L" && token != "Super+Alt+S")
+                    if (skip) {
+                        print "    // [umbriel-p1 shortcuts] outer niri bind disabled so Super+... reaches Umbriel: " $0
+                    } else {
+                        print
+                    }
+                    depth += bcount($0)
+                    inentry = (depth > 1)
+                    next
+                }
+                if (skip) {
+                    print "    // " $0
+                } else {
+                    print
+                }
+                depth += bcount($0)
+                if (depth <= 1) { inentry = 0; depth = 1 }
+            }
+        ' "$target" > "$tmp"
+        cat "$tmp" > "$target"
+        rm -f "$tmp"
         if ! grep -q 'droidspaces: Umbriel nested fullscreen host' "$target"; then
             cat >> "$target" <<'EOF'
 

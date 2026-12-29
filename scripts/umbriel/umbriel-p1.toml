@@ -3,6 +3,7 @@
 # only the Anland display transport and fullscreens Umbriel's WL-1 surface.
 [general]
 show_cheatsheet = false
+mod_key = "Super"
 autostart = ["/usr/local/bin/umbriel-nested-shell"]
 
 # P1 presentation workaround while native Anland buffers are not available:
@@ -17,11 +18,74 @@ MESA_LOADER_DRIVER_OVERRIDE = "llvmpipe"
 [appearance.blur]
 radius = 3
 
-# The outer niri host runs at scale 1 so the nested WL-1 output receives a
-# 3408x2272 mode. Keep the desktop at 1704x1136 logical pixels and render
-# clients at 2x so the physical Anland panel receives crisp 1:1 pixels.
+# Nested WL-1 gets the outer niri logical/physical size (3408x2272 when the
+# outer host runs at scale 1). Keep the desktop at its usual 1704x1136 logical
+# size while clients render at 2x, so outer niri presents pixels 1:1.
 [output."WL-1"]
 scale = 2.0
+
+# Super follows the user's niri habits; Super+T opens kitty inside Umbriel
+# (replacing the built-in window-toggle-floating binding on that chord).
+[keybinds]
+"Super+T" = { action = "spawn kitty", repeat = false }
+"Super+Return" = { action = "spawn kitty", repeat = false }
+"Super+E" = "spawn nemo"
+"Super+D" = "spawn noctalia msg panel-toggle launcher"
+"Super+Space" = "spawn noctalia msg panel-toggle launcher"
+"Super+V" = "spawn noctalia msg panel-toggle clipboard"
+"Super+Q" = { action = "window-close", repeat = false }
+"Super+O" = { action = "overview-toggle", repeat = false }
+"Super+F" = { action = "window-toggle-fullscreen", repeat = false }
+"Super+M" = { action = "window-toggle-maximize-to-edges", repeat = false }
+"Super+P" = { action = "window-toggle-pinned", repeat = false }
+"Super+Shift+T" = { action = "window-toggle-floating", repeat = false }
+"Super+W" = { action = "column-toggle-tabbed", repeat = false }
+"Super+R" = "window-cycle-primary-extent"
+"Super+Shift+R" = "window-cycle-primary-extent-back"
+"Super+F1" = "window-focus-next"
+"Super+H" = "window-focus-left"
+"Super+J" = "window-focus-down"
+"Super+K" = "window-focus-up"
+"Super+L" = "window-focus-right"
+"Super+Left" = "window-focus-left"
+"Super+Down" = "window-focus-down"
+"Super+Up" = "window-focus-up"
+"Super+Right" = "window-focus-right"
+"Super+Shift+H" = "column-move-left"
+"Super+Shift+L" = "column-move-right"
+"Super+Shift+J" = "window-move-down"
+"Super+Shift+K" = "window-move-up"
+"Super+Shift+Left" = "column-move-left"
+"Super+Shift+Right" = "column-move-right"
+"Super+Shift+Up" = "window-move-up"
+"Super+Shift+Down" = "window-move-down"
+"Super+Comma" = "window-consume-left"
+"Super+Period" = "window-consume-right"
+"Super+Ctrl+Comma" = "window-consume-from-left"
+"Super+Ctrl+Period" = "window-consume-from-right"
+"Super+WheelUp" = "window-focus-left"
+"Super+WheelDown" = "window-focus-right"
+"Super+1" = "workspace-switch --index 1"
+"Super+2" = "workspace-switch --index 2"
+"Super+3" = "workspace-switch --index 3"
+"Super+4" = "workspace-switch --index 4"
+"Super+5" = "workspace-switch --index 5"
+"Super+6" = "workspace-switch --index 6"
+"Super+7" = "workspace-switch --index 7"
+"Super+8" = "workspace-switch --index 8"
+"Super+9" = "workspace-switch --index 9"
+"Super+Shift+1" = "window-move-to-workspace --index 1"
+"Super+Shift+2" = "window-move-to-workspace --index 2"
+"Super+Shift+3" = "window-move-to-workspace --index 3"
+"Super+Shift+4" = "window-move-to-workspace --index 4"
+"Super+Shift+5" = "window-move-to-workspace --index 5"
+"Super+Shift+6" = "window-move-to-workspace --index 6"
+"Super+Shift+7" = "window-move-to-workspace --index 7"
+"Super+Shift+8" = "window-move-to-workspace --index 8"
+"Super+Shift+9" = "window-move-to-workspace --index 9"
+"Super+Shift+Space" = "workspace-set-layout toggle scrolling dwindle master stacking"
+"Super+Shift+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
+"Super+Shift+Slash" = { action = "cheatsheet-toggle", repeat = false }
 
 # 可选偏好层：受管片段（step_umbriel 从 scripts/preferences/assets/umbriel 安装）
 # 与用户覆盖 ~/.config/umbriel/preferences.toml。二者都缺失时静默忽略，P1 仍按
