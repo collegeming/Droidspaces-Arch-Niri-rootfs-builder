@@ -319,6 +319,16 @@ jobs:
             /workspace/patches/umbriel-native/stage/etc/umbriel-smoke.toml \
             "$PWD/smoke-runtime" "$PWD/smoke-anland.sock" \
             2>&1 | tee smoke-anland-handshake.log
+          for scenario in absent late; do
+            mkdir -p "smoke-$scenario"
+            (
+              cd "smoke-$scenario"
+              bash /workspace/patches/umbriel-native/tools/smoke-anland-handshake.sh \
+                "$OLDPWD/build-display-producer/display_daemon" "$OLDPWD/anland-smoke-consumer" \
+                "$OLDPWD/$BIN" /workspace/patches/umbriel-native/stage/etc/umbriel-smoke.toml \
+                "$PWD/runtime" "$PWD/display.sock" "$scenario"
+            ) 2>&1 | tee "smoke-anland-$scenario.log"
+          done
           echo '::endgroup::'
           meson install -C build-umbriel 2>&1 | tee install-umbriel.log
           test -x umbriel-prefix/bin/umbriel
@@ -397,6 +407,10 @@ jobs:
             _src/umbriel-version.txt
             _src/smoke-anland-missing.log
             _src/smoke-anland-handshake.log
+            _src/smoke-anland-absent.log
+            _src/smoke-anland-late.log
+            _src/smoke-absent/*.log
+            _src/smoke-late/*.log
             _src/smoke-anland-umbriel.log
             _src/smoke-anland-daemon.log
             _src/smoke-anland-consumer.log
