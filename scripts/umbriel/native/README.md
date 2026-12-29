@@ -66,6 +66,21 @@ VKBRIDGE_SOCKET=/opt/mb-sock/mali.sock VK_DRIVER_FILES="$PWD/candidate/icd.json"
 
 测试默认纹理上传时不要加 `--use_staging`。同时核对选中的 GPU、`vkMapMemory` 日志和立方体表面；能打开窗口不能证明纹理上传成功。命令退出后环境变量自动失效，不改系统 ICD。
 
+## 应用 DMA-BUF 候选（独立目录，需手动切换）
+
+候选需要两份同分支 CI 包：`desktop` 的原生合成器和 `icd` 的客户端。先校验两个压缩包的 SHA-256，再分别解压至空目录。原生服务、共享快捷键和 Mali stack 须已安装。
+
+```bash
+bash scripts/umbriel/native/prepare-dmabuf-profile.sh \
+  /path/to/umbriel-native-stage-RUN_ID /path/to/extracted-icds zc1
+```
+
+安装器在 `/opt/umbriel-native/profiles/zc1/` 生成独立启动器、配置、二进制和 `90-umbriel-dmabuf.conf`。重用已有名称会失败。安装器不修改 `current`，不重启桌面，也不自动安装服务覆盖文件。使用桌面用户的主目录校验 `desktop.toml`，核对 `SHA256SUMS`，再安排会话切换。切换前须保存工作并退出应用；运行中的合成器不能通过配置重载增加 Wayland 全局协议。
+
+`UMBRIEL_XRING_DMABUF=1` 只在指定 card0 和 EGL 设备 0、Kopper 无法返回 DRM 描述符时保留已打开的设备。普通应用使用 `desktop` ICD，包含 LINEAR 映射与 Wayland 监听器修复。Noctalia 单独使用 `hook-fixed` 与 wl-gone；`hook-base` 用于同源对照。原 `baseline` 与 `candidate` 仍只比较 LINEAR 修复。
+
+验收时先检查 `wayland-info` 的 `zwp_linux_dmabuf_v1`，再用 `WAYLAND_DEBUG=client` 核对窗口尺寸的 `create_immed` 和同一 `wl_buffer` 的 `attach`。启动时的 SHM 缓冲、辅助表面与持续整窗回退分别记录。要验证画面，还须检查实际像素；有 GPU 进程并不能证明应用通过 DMA-BUF 提交。回退时停止候选并检查残留进程，仅移除本次安装的 `90-umbriel-dmabuf.conf`，重载 systemd，启动原生服务即可恢复先前客户端配置。
+
 ## 回退
 
 ```bash
