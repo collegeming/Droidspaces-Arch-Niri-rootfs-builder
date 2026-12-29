@@ -14,7 +14,9 @@ out=$root$profile
 for dir in "$stage" "$icds"; do
     (cd "$dir"; sha256sum -c --strict SHA256SUMS)
 done
-for f in "$stage/bin/umbriel" "$stage/deploy/umbriel-native-desktop" "$root/usr/local/bin/noctalia-dt"; do [[ -x $f ]]; done
+for f in "$stage/bin/umbriel" "$stage/deploy/umbriel-native-desktop" "$root/usr/local/bin/noctalia-dt" "$root/usr/bin/Xwayland"; do [[ -x $f ]]; done
+[[ -r $root/usr/local/libexec/umbriel-p0/libumbriel-card0-render-node.so ]]
+[[ -r $root/usr/share/glvnd/egl_vendor.d/50_mesa.json ]]
 grep -aqF 'XRING: retained card0 for linux-dmabuf feedback' "$stage/bin/umbriel"
 stack=/opt/mali-stack/current
 for f in conf/noctalia-env.conf mesa/kopper/default-egl-vendor.json lib/libgbm.so.1 vkbridge/shim/libvkb_wl_gone.so; do [[ -r $root$stack/$f ]]; done
@@ -40,6 +42,20 @@ grep -Fq "$profile/bin/umbriel -c $profile/desktop.toml" "$tmp/start"
 sed "s|^NOCTALIA_ICD=.*|NOCTALIA_ICD=$profile/icds/hook-fixed/icd.json|" \
     "$root$stack/conf/noctalia-env.conf" > "$tmp/noctalia.conf"
 grep -Fxq "NOCTALIA_ICD=$profile/icds/hook-fixed/icd.json" "$tmp/noctalia.conf"
+# Keep the card0 compatibility shim and the GBM override local to Xwayland.
+# Unlike regular Wayland clients, this server needs the distribution EGL vendor.
+cat > "$tmp/xwayland" <<'EOF'
+#!/bin/sh
+set -eu
+export LD_LIBRARY_PATH=/opt/mali-stack/current/lib:/usr/lib
+export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+export XWAYLAND_GBM_DEVICE=/dev/dri/card0
+unset LIBGL_ALWAYS_SOFTWARE XWAYLAND_NO_GLAMOR
+export LD_PRELOAD=/usr/local/libexec/umbriel-p0/libumbriel-card0-render-node.so
+exec /usr/bin/Xwayland "$@"
+EOF
+chmod 755 "$tmp/xwayland"
+sh -n "$tmp/xwayland"
 cat > "$tmp/desktop.toml" <<EOF
 [general]
 show_cheatsheet = false
@@ -75,12 +91,13 @@ cat > "$tmp/90-umbriel-dmabuf.conf" <<EOF
 [Service]
 Environment=UMBRIEL_NATIVE_MESA=kopper
 Environment=UMBRIEL_XRING_DMABUF=1
+Environment=WLR_XWAYLAND=$profile/xwayland
 UnsetEnvironment=LIBGL_ALWAYS_SOFTWARE VKBRIDGE_WSI_SHM VK_ICD_FILENAMES
 ExecStart=
 ExecStart=$profile/start
 EOF
 chmod 644 "$tmp/"{desktop.toml,noctalia.conf,90-umbriel-dmabuf.conf}
-(cd "$tmp"; sha256sum bin/* lib/* icds/*/* start desktop.toml noctalia.conf 90-umbriel-dmabuf.conf > SHA256SUMS)
+(cd "$tmp"; sha256sum bin/* lib/* icds/*/* start xwayland desktop.toml noctalia.conf 90-umbriel-dmabuf.conf > SHA256SUMS)
 chmod 755 "$tmp"
 mv -T "$tmp" "$out"
 trap - EXIT
