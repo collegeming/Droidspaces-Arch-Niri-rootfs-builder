@@ -39,6 +39,14 @@ size_t anland_select_slot(void *data) {
 			diag_rc, (unsigned long long)diag.generation, diag.index, diag.count,
 			anland_device_current_fb_raw(backend->device),
 			anland_device_fb_count(backend->device));
+		// With no framebuffers left the consumer has torn down its session
+		// (for example while another Android app is in front). Stop the
+		// render/swapchain retry loop and let reconnect() drop the stale
+		// buffers and re-handshake instead of spinning on this slot error.
+		if (!backend->session_lost &&
+				anland_device_fb_count(backend->device) == 0) {
+			anland_mark_session_lost(backend);
+		}
 		return SIZE_MAX;
 	}
 	if (target.generation != output->generation ||

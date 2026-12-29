@@ -236,6 +236,10 @@ static bool output_commit(struct wlr_output *base,
 			target.count != output->buffer_count ||
 			target.index >= output->buffer_count ||
 			output->active_commit != 0) {
+		if (!backend->session_lost &&
+				anland_device_fb_count(backend->device) == 0) {
+			anland_mark_session_lost(backend);
+		}
 		return false;
 	}
 	struct anland_buffer *buffer = output->buffers[target.index];
