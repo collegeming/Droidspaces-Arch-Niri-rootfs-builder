@@ -93,6 +93,7 @@ install_umbriel_arch() {
     install -m 0644 /usr/local/libexec/umbriel-p0/umbriel-p0.toml /usr/local/share/droidspaces/umbriel-p0.toml
     install -m 0755 /usr/local/libexec/umbriel-p0/umbriel-nested-shell.sh /usr/local/bin/umbriel-nested-shell
     install -m 0644 /usr/local/libexec/umbriel-p0/umbriel-p1.toml /usr/local/share/droidspaces/umbriel-p1.toml
+    install -m 0644 /usr/local/libexec/umbriel-p0/umbriel-keybinds.toml /usr/local/share/droidspaces/umbriel-keybinds.toml
 }
 
 install_profile() {

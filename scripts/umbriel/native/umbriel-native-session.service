@@ -11,6 +11,8 @@ User=1000
 PAMName=login
 WorkingDirectory=~
 EnvironmentFile=-/etc/environment
+# Anland may come to the foreground well after the container boots.
+Environment=ANLAND_INITIAL_CONNECT_WAIT_MS=120000
 ExecStartPre=+/usr/bin/sh -c 'mkdir -p /dev/dri; [ -e /dev/dri/card0 ] || mknod /dev/dri/card0 c 226 0; chmod 666 /dev/dri/card0'
 ExecStartPre=/usr/local/bin/wait-for-mali-bridge 30
 ExecStart=/usr/local/bin/umbriel-native-desktop

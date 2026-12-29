@@ -20,12 +20,18 @@ while [[ $# -gt 0 ]]; do
 done
 root="${root%/}"
 
+keys="$here/umbriel-keybinds.toml"
+if [[ ! -f "$keys" && -f "$here/../umbriel-p1.toml" ]]; then
+    keys="$here/../umbriel-keybinds.toml"
+fi
+[[ -f "$keys" ]] || { echo "install-native-session: missing $keys" >&2; exit 1; }
 for name in umbriel-native-desktop umbriel-native-session.service umbriel-native-desktop.toml; do
     [[ -f "$here/$name" ]] || { echo "install-native-session: missing $here/$name" >&2; exit 1; }
 done
 
 install -Dm0755 "$here/umbriel-native-desktop" "$root/usr/local/bin/umbriel-native-desktop"
 install -Dm0644 "$here/umbriel-native-session.service" "$root/etc/systemd/system/umbriel-native-session.service"
+install -Dm0644 "$keys" "$root/usr/local/share/droidspaces/umbriel-keybinds.toml"
 install -Dm0644 "$here/umbriel-native-desktop.toml" "$root/etc/umbriel-native-desktop.toml"
 
 if [[ -z "$root" && -d /run/systemd/system ]]; then

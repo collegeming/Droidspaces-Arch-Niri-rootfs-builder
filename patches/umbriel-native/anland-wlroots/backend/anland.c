@@ -375,6 +375,23 @@ static const struct wlr_backend_impl backend_impl = {
 	.get_drm_fd = backend_get_drm_fd,
 };
 
+// Keep standalone probes short. The desktop unit explicitly opts into a
+// longer pickup window so a missing consumer doesn't exhaust StartLimitBurst.
+static unsigned initial_connect_attempts(void) {
+	const char *s = getenv("ANLAND_INITIAL_CONNECT_WAIT_MS");
+	if (s == NULL || *s == '\0') {
+		return 20;
+	}
+	char *end;
+	errno = 0;
+	long ms = strtol(s, &end, 10);
+	if (errno != 0 || *end != '\0' || ms < 100 || ms > 600000) {
+		wlr_log(WLR_ERROR, "anland: invalid ANLAND_INITIAL_CONNECT_WAIT_MS; using 2000");
+		return 20;
+	}
+	return (unsigned)(ms + 99) / 100;
+}
+
 struct wlr_backend *wlr_anland_backend_create(struct wl_event_loop *loop,
 		const char *socket_path) {
 	struct anland_backend *backend = calloc(1, sizeof(*backend));
@@ -418,10 +435,18 @@ struct wlr_backend *wlr_anland_backend_create(struct wl_event_loop *loop,
 	}
 	backend->device = anland_de_backend_device(backend->de);
 	bool connected = false;
-	for (int attempt = 0; attempt < 20; attempt++) {
+	unsigned attempts = initial_connect_attempts();
+	for (unsigned attempt = 0; attempt < attempts; attempt++) {
 		if (anland_de_backend_reconnect(backend->de) == 0) {
 			connected = true;
 			break;
+		}
+		if (!anland_device_is_daemon_alive(backend->device)) {
+			wlr_log(WLR_ERROR, "anland: daemon lost during initial connection");
+			break;
+		}
+		if (attempt == 0) {
+			wlr_log(WLR_INFO, "anland: waiting for consumer (up to %u attempts)", attempts);
 		}
 		usleep(100 * 1000);
 	}

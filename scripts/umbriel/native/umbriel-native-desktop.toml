@@ -22,6 +22,14 @@ MESA_LOADER_DRIVER_OVERRIDE = "llvmpipe"
 [output."ANLAND-1"]
 scale = 2.0
 
+# 共享键位：复用 P1 的 Super 映射（仅 general.mod_key + [keybinds]）。
+# 不继承 P1 的 WL-1 输出/autostart；本文件的 autostart 与 environment 保持优先。
+# 用户覆盖片段在下方 [include.optional] 中，按 TOML 表合并可覆盖同名键。
+[include]
+files = [
+  "/usr/local/share/droidspaces/umbriel-keybinds.toml",
+]
+
 [include.optional]
 files = [
   "/usr/local/share/droidspaces/umbriel-preferences.toml",

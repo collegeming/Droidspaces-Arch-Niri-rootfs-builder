@@ -348,6 +348,7 @@ jobs:
           install -m 0755 scripts/umbriel/native/umbriel-native-desktop "$STAGE/deploy/umbriel-native-desktop"
           install -m 0644 scripts/umbriel/native/umbriel-native-session.service "$STAGE/deploy/umbriel-native-session.service"
           install -m 0644 scripts/umbriel/native/umbriel-native-desktop.toml "$STAGE/deploy/umbriel-native-desktop.toml"
+          install -m 0644 scripts/umbriel/umbriel-keybinds.toml "$STAGE/deploy/umbriel-keybinds.toml"
           bash -n "$STAGE/tools/native-stage-run.sh"
           bash -n "$STAGE/tools/native-stage-probe.sh"
           bash -n "$STAGE/deploy/install-native-stage.sh"
@@ -362,7 +363,7 @@ jobs:
               etc/umbriel-native-test.toml etc/umbriel-smoke.toml \
               deploy/install-native-stage.sh deploy/install-native-session.sh \
               deploy/umbriel-native-desktop deploy/umbriel-native-session.service \
-              deploy/umbriel-native-desktop.toml > SHA256SUMS
+              deploy/umbriel-native-desktop.toml deploy/umbriel-keybinds.toml > SHA256SUMS
           )
           tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
             -czf "_src/umbriel-native-stage-${GITHUB_RUN_ID}.tar.gz" \

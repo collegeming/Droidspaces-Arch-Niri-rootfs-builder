@@ -11,6 +11,7 @@
 | `umbriel-native-desktop` | 以子进程方式运行 Umbriel，保留 card0 render-node 的 `LD_PRELOAD`，避免系统服务上下文下 `systemd-run --user --scope` 失败。 |
 | `umbriel-native-session.service` | 候选服务单元。 |
 | `umbriel-native-desktop.toml` | `ANLAND-1` 默认缩放 200%，启动 `umbriel-nested-shell` 与 `kitty`。 |
+| `umbriel-keybinds.toml` | P1 和原生会话共用的 Super 快捷键。源码位于上一级目录，打包后位于 `deploy/`。必须和主配置一起安装。 |
 
 ## 安装
 
@@ -34,6 +35,10 @@ systemctl start umbriel-native-session.service
 ```
 
 两个服务不得同时启动。正常使用时保持 `desktop-session.service` 为默认服务与回退路径。
+
+首次连接时，服务通过 `ANLAND_INITIAL_CONNECT_WAIT_MS=120000` 给 Android 消费端约两分钟的前台启动时间；直接运行二进制时默认约两秒。该等待仅适用于显示守护进程已连接、还没有消费端的情况。服务为 `Type=simple`，`active` 不等于已出图，需再确认 `ANLAND-1` 已启用且提交计数增加。
+
+`Super+T` 和 `Super+Return` 打开终端，`Super+Shift+T` 切换浮动，`Super+Shift+Space` 循环切换当前工作区布局。要覆盖单个键位，在 `~/.config/umbriel/preferences.toml` 的 `[keybinds]` 表中设置同名键，不要直接改安装器管理的共享片段。
 
 ## 合成器的 Mesa 选项
 
