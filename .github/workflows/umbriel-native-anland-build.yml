@@ -50,12 +50,18 @@ jobs:
           ref: 47ec18eaa9d9f83c359d56ba412a17d61ba59a66
           path: mb-source
           persist-credentials: false
-      - name: Build the client only, verify both ICDs and package separately
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: collegeming/xring-o3-droidspaces-package
+          ref: c3a4ea4a9ed08df98b6804c81e0e08a79282b92d
+          path: xring-kit
+          persist-credentials: false
+      - name: Build client-only LINEAR and Noctalia variants
         run: |
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake ninja-build libwayland-dev libxcb1-dev libx11-dev
-          bash scripts/umbriel/native/build-linear-icd.sh mb-source "$RUNNER_TEMP/mb-build" "$PWD/mb-out"
+          bash scripts/umbriel/native/build-linear-icd.sh mb-source "$RUNNER_TEMP/mb-build" "$PWD/mb-out" xring-kit
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: umbriel-linear-icd-${{ github.run_id }}

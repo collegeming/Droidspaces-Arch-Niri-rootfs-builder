@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
-# Build two relocatable client-only ICDs. Never install into the running system.
+# Build relocatable desktop and optional Noctalia ICDs. Do not install them.
+build_dir=build
 set -euo pipefail
-[[ $# == 3 ]] || { echo 'usage: build-linear-icd.sh <checkout> <new-work-dir> <new-output-dir>' >&2; exit 2; }
+[[ $# == 3 || $# == 4 ]] || { echo 'usage: build-linear-icd.sh <checkout> <new-work-dir> <new-output-dir> [xring-kit]' >&2; exit 2; }
+kit=
+if [[ $# == 4 ]]; then
+    kit=$(realpath "$4")
+    [[ $(git -C "$kit" rev-parse HEAD) == c3a4ea4a9ed08df98b6804c81e0e08a79282b92d ]]
+    [[ -z $(git -C "$kit" status --porcelain -- patches/malibridge) ]]
+fi
 src=$(realpath "$1")
 work=$(realpath -m "$2")
 out=$(realpath -m "$3")
@@ -25,15 +32,16 @@ apply_patch_file() {
 apply_patch_file "$work/stage/build-info/0001-format-capacity.patch"
 echo 'f291cdb43a9d7a3e360c7956772dfb01bcc98964b388d77524d101a321f8352a  source/client/wsi_wayland.c' | sha256sum -c -
 cmake -S source -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-for mode in baseline candidate; do
+build_client() {
+    local mode=$1 dest lib
     if [[ $mode == candidate ]]; then
         apply_patch_file "$work/stage/build-info/0002-mappable-shared-linear-images.patch"
     fi
-    cmake --build build --target vulkan_droidbridge --parallel 4
+    cmake --build "${build_dir:-build}" --target vulkan_droidbridge --parallel 4
     dest=stage/$mode
     mkdir "$dest"
     lib=$dest/libvulkan_droidbridge.so
-    install -m 0755 build/libvulkan_droidbridge.so "$lib"
+    install -m 0755 "${build_dir:-build}/libvulkan_droidbridge.so" "$lib"
     readelf -h "$lib" | grep 'Machine:.*AArch64'
     readelf -d "$lib" > "stage/build-info/$mode-dynamic.txt"
     printf '%s\n' '{"file_format_version":"1.0.0","ICD":{"library_path":"./libvulkan_droidbridge.so","api_version":"1.4.341"}}' > "$dest/icd.json"
@@ -43,13 +51,34 @@ p = pathlib.Path(sys.argv[1])
 lib = ctypes.CDLL(str((p.parent / json.loads(p.read_text())['ICD']['library_path']).resolve()))
 getattr(lib, 'vk_icdGetInstanceProcAddr')
 PY
-done
+}
+build_client baseline
+build_client candidate
+cp "$patches/0003-listen-at-registry-bind.patch" stage/build-info/
+apply_patch_file "$work/stage/build-info/0003-listen-at-registry-bind.patch"
+build_client desktop
+if [[ -n $kit ]]; then
+    git clone -q --local --no-hardlinks "$src" hook
+    git -C hook checkout -q --detach "$rev"
+    git -C "$kit" rev-parse HEAD > stage/build-info/kit-revision
+    for patch in format-capacity wsi-lifecycle wl-gone hook2; do
+        python3 "$kit/patches/malibridge/malibridge-$patch-patch.py" "$work/hook"
+    done
+    cmake -S hook -B hook-build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    build_dir=hook-build
+    build_client hook-base
+    git -C hook apply --whitespace=error "$work/stage/build-info/0003-listen-at-registry-bind.patch"
+    build_client hook-fixed
+    nm -D stage/hook-fixed/libvulkan_droidbridge.so > stage/build-info/hook-symbols.txt
+    grep -q ' T vkb_wayland_surface_gone$' stage/build-info/hook-symbols.txt
+    ! cmp -s stage/{hook-base,hook-fixed}/libvulkan_droidbridge.so || exit 1
+fi
 if cmp -s stage/{baseline,candidate}/libvulkan_droidbridge.so; then
     echo 'unexpectedly identical clients' >&2; exit 1
 fi
 (
     cd stage
-    sha256sum baseline/* candidate/* build-info/* > SHA256SUMS
+    sha256sum */* > SHA256SUMS
     sha256sum -c SHA256SUMS
 )
 tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -czf "$out/umbriel-linear-icd.tar.gz" -C stage .

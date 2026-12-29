@@ -1,0 +1,27 @@
+--- a/client/wsi_wayland.c
++++ b/client/wsi_wayland.c
+@@ -373,10 +373,17 @@
++/* Another thread can flush our binds while the first registry roundtrip is
++ * still dispatching. Register listeners before returning to the queue. */
++static const void *shm_listener[1];
++static const void *dmabuf_listener[2];
++
+ static void registry_global(void *data, struct wl_proxy *reg, uint32_t name, const char *iface, uint32_t version)
+ {
+     wl_state *s = data;
+     if (!strcmp(iface, "wl_shm") && !s->shm) {
+         s->shm = wl.proxy_marshal_constructor_versioned(reg, WL_REGISTRY_BIND, wl.shm_iface, 1, name, wl.shm_iface->name, 1, NULL);
++        if (s->shm) wl.proxy_add_listener(s->shm, (void (**)(void))shm_listener, s);
+     } else if (!strcmp(iface, "zwp_linux_dmabuf_v1") && !s->dmabuf && version >= 2) {
+         uint32_t v = version < 3 ? version : 3;
+         s->dmabuf = wl.proxy_marshal_constructor_versioned(reg, WL_REGISTRY_BIND, &dmabuf_iface, v, name, dmabuf_iface.name, v, NULL);
+         s->dmabuf_version = v;
++        if (s->dmabuf) wl.proxy_add_listener(s->dmabuf, (void (**)(void))dmabuf_listener, s);
+     } else if (!strcmp(iface, "wp_presentation") && !s->presentation && (vkb_lat_on() || (s->sc && s->sc->dev->present_ids && !vkb_wsi_present_wait_commit(s->sc->dev->pd)))) {
+@@ -859,6 +866,4 @@
+     wl.proxy_add_listener(s->registry, (void (**)(void))registry_listener, s);
+     if (wl.display_roundtrip_queue(s->display, s->queue) < 0) return VK_ERROR_SURFACE_LOST_KHR;
+-    if (s->shm) wl.proxy_add_listener(s->shm, (void (**)(void))shm_listener, s);
+-    if (s->dmabuf) wl.proxy_add_listener(s->dmabuf, (void (**)(void))dmabuf_listener, s);
+     if (wl.display_roundtrip_queue(s->display, s->queue) < 0) return VK_ERROR_SURFACE_LOST_KHR;
+     s->connected = 1;
