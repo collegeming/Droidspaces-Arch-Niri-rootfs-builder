@@ -1,4 +1,5 @@
 #include "internal.h"
+#include "frame-pacing.h"
 
 #include <anland_audio.h>
 #include <wlr/backend/anland.h>
@@ -22,6 +23,9 @@ static void remove_sources(struct anland_backend *backend) {
 static void drop_session(struct anland_backend *backend) {
 	remove_sources(backend);
 	backend->session_lost = true;
+	if (backend->announced && !backend->destroying) {
+		anland_pause_output_frames(&backend->output.base);
+	}
 	anland_audio_set_fd(-1);
 	anland_de_backend_drop_session(backend->de);
 	// Teardown publishes drop/release events. Drain them before retiring the
@@ -44,6 +48,9 @@ void anland_arm_frame(struct anland_backend *backend) {
 
 void anland_mark_session_lost(struct anland_backend *backend) {
 	backend->session_lost = true;
+	if (backend->announced && !backend->destroying) {
+		anland_pause_output_frames(&backend->output.base);
+	}
 	if (!backend->destroying && backend->reconnect_source != NULL) {
 		wl_event_source_timer_update(backend->reconnect_source,
 			ANLAND_RECONNECT_MS);
@@ -65,8 +72,7 @@ static int frame_tick(void *data) {
 			output->buffers[target.index]->submitted) {
 		return 0;
 	}
-	wlr_output_update_needs_frame(&output->base);
-	wlr_output_send_frame(&output->base);
+	anland_send_writable_frame(&output->base);
 	return 0;
 }
 

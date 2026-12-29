@@ -178,7 +178,7 @@ jobs:
           done
           mkdir -p backend/anland
           cp /workspace/patches/umbriel-native/anland-wlroots/backend/*.c backend/anland/
-          cp /workspace/patches/umbriel-native/anland-wlroots/backend/internal.h backend/anland/
+          cp /workspace/patches/umbriel-native/anland-wlroots/backend/*.h backend/anland/
           cp /workspace/patches/umbriel-native/anland-wlroots/include/wlr/backend/anland.h \
             include/wlr/backend/anland.h
 
@@ -270,6 +270,9 @@ jobs:
           grep -q 'WLR_HAS_DRM_BACKEND 1' wlroots-config.txt
           grep -q 'WLR_HAS_GLES2_RENDERER 1' wlroots-config.txt
           grep -q 'WLR_HAS_GBM_ALLOCATOR 1' wlroots-config.txt
+          gcc -Wall -Wextra -Werror -O2 /workspace/patches/umbriel-native/tools/test-frame-pacing.c \
+            -o test-frame-pacing $(pkg-config --cflags --libs wlroots-0.20 wayland-server pixman-1 libdrm)
+          ./test-frame-pacing | tee frame-pacing.log
           echo '::endgroup::'
 
           echo '::group::Configure Umbriel v1.1.0'
@@ -440,6 +443,7 @@ jobs:
             _src/wlroots-config.txt
             _src/dependency-versions.txt
             _src/umbriel-apply.log
+            _src/frame-pacing.log
             _src/wlroots.head
             _src/umbriel.head
             _src/anland.head
