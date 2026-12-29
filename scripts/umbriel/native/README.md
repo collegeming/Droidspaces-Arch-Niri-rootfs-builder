@@ -15,7 +15,7 @@
 
 ## 安装
 
-1. 下载该分支 CI 的 `umbriel-native-anland-full-<run_id>` 产物；校验 `umbriel-native-stage-<run_id>.tar.gz.sha256` 后再解压。
+1. 下载该分支 CI 的 `umbriel-native-anland-full-<run_id>` 产物；校验 `umbriel-native-stage-<run_id>.tar.gz.sha256` 后再解压。升级前先停止原生服务，记录 `current` 的原链接目标，并备份已有原生启动器、单元与主配置。桌面账户须为 UID 1000，启动器按该账户读取用户名和主目录。
 2. 把 `scripts/umbriel/native/install-native-stage.sh` 与 staging 包复制到目标 rootfs 的 `/root`。
 3. 在容器内执行：
 
@@ -26,6 +26,8 @@ bash /opt/umbriel-native/current/deploy/install-native-session.sh
 ```
 
 也可直接从仓库目录安装 wrapper、unit 与配置：`bash scripts/umbriel/native/install-native-session.sh --root <rootfs>`。
+
+安装分两步。第一步只在版本目录内容与归档相同时复用目录，在启动器写入后切换 `current`。第二步安装服务文件。如果 P1 共享键位文件与新包不同或为符号链接，第二步会拒绝安装，不会自动撤销第一步。先核对差异，将个人键位放入用户偏好，再决定是否同步两套模板。两个安装器都不写入用户偏好。
 
 4. 需要切换到候选桌面时，先停止默认服务，再启动候选服务：
 
@@ -71,7 +73,7 @@ systemctl stop umbriel-native-session.service
 systemctl start desktop-session.service
 ```
 
-按记录 PID 清理 native 与 P1 遗留进程，不按名称 `pkill`。根文件系统其他文件、`/usr/bin/umbriel`、系统库与 P1 wrapper 保持不变。
+以上命令只回退运行中的会话。要回退原生版本，在原生服务停止时用已校验的旧归档重新执行第一步，恢复备份的原生启动器、单元与主配置，再执行 `systemctl daemon-reload`。按记录的 PID 和启动时间核实遗留进程，不按名称 `pkill`。
 
 ## 已知边界
 

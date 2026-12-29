@@ -388,6 +388,11 @@ jobs:
           grep -q "umbriel-native-stage-${GITHUB_RUN_ID}/bin/umbriel" \
             "_src/umbriel-native-stage-contents.txt"
 
+      - name: Verify offline install, version rollback and P1 preservation
+        run: |
+          bash patches/umbriel-native/tools/test-install.sh \
+            "_src/umbriel-native-stage-${GITHUB_RUN_ID}.tar.gz" scripts/umbriel
+
       - name: Upload build logs and artifacts
         if: always()
         uses: actions/upload-artifact@v4

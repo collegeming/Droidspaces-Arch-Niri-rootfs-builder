@@ -48,7 +48,13 @@ if [[ -n "$expected_sha" && "$archive_sha" != "$expected_sha" ]]; then
 fi
 
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/umbriel-native-install.XXXXXX")"
-trap 'rm -rf "$work_dir"' EXIT
+pending= launcher_tmp=
+cleanup() {
+    rm -rf -- "$work_dir"
+    if [[ -n $pending ]]; then rm -rf -- "$pending"; fi
+    if [[ -n $launcher_tmp ]]; then rm -f -- "$launcher_tmp"; fi
+}
+trap cleanup EXIT
 
 tar -tzf "$stage_archive" > "$work_dir/listing.txt"
 if grep -qE '(^/|(^|/)\.\.(/|$))' "$work_dir/listing.txt"; then
@@ -89,15 +95,27 @@ done
 
 release_id="${archive_sha:0:16}"
 release_dir="$destination/releases/$release_id"
-mkdir -p "$release_dir" "$launcher_dir"
-cp -a "$stage_dir/." "$release_dir/"
-ln -sfn "releases/$release_id" "$destination/current"
+mkdir -p "$destination/releases" "$launcher_dir"
+pending=$(mktemp -d "$destination/.install.XXXXXX")
+if [[ -e $release_dir || -L $release_dir ]]; then
+    [[ -d $release_dir && ! -L $release_dir ]] && \
+        diff -qr --no-dereference "$stage_dir" "$release_dir" || \
+        die "existing release differs from archive: $release_id"
+else
+    cp -a "$stage_dir" "$pending/release"
+    mv -T "$pending/release" "$release_dir"
+fi
 
-cat > "$launcher_dir/umbriel-native-session" <<'EOF'
+launcher_tmp=$(mktemp "$launcher_dir/.umbriel-native-session.XXXXXX")
+cat > "$launcher_tmp" <<'EOF'
 #!/bin/bash
 exec /opt/umbriel-native/current/tools/native-stage-run.sh /opt/umbriel-native/current "${1:-native}" "${2:-}"
 EOF
-chmod 0755 "$launcher_dir/umbriel-native-session"
+chmod 0755 "$launcher_tmp"
+mv -Tf "$launcher_tmp" "$launcher_dir/umbriel-native-session"
+launcher_tmp=
+ln -s "releases/$release_id" "$pending/current"
+mv -Tf "$pending/current" "$destination/current"
 
 echo "install-native-stage: installed $release_id"
 echo "  destination: $destination/current"

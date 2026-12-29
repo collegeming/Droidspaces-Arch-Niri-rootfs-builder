@@ -4,9 +4,12 @@
 # explicit switch, stopping it and starting desktop-session.service is rollback.
 set -euo pipefail
 
-export HOME=/home/colle
-export USER=colle
-export LOGNAME=colle
+# The builder permits a custom name; the desktop service always runs as UID 1000.
+[[ $EUID == 1000 ]] || { echo 'Expected desktop uid 1000' >&2; exit 1; }
+account=$(getent passwd "$EUID")
+IFS=: read -r username _ _ _ _ home _ <<< "$account"
+[[ -n $username && $home == /* && -d $home ]] || { echo 'Invalid desktop account' >&2; exit 1; }
+export HOME="$home" USER="$username" LOGNAME="$username"
 export XDG_RUNTIME_DIR=/run/user/1000
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin
 export TMPDIR=/tmp
