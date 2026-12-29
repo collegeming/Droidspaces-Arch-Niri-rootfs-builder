@@ -223,6 +223,7 @@ RUN if [ "$PulseAudio" = "socket" ]; then \
 # 输入法与桌面会话配置
 COPY scripts/start/ /tmp/droidspaces-start/
 RUN <<'EOF_RUN'
+    set -e
     if [ "$ENABLE_srf_ARG" = "true" ]; then
     mkdir -p /home/${USERNAME}/.config/autostart
     cat <<'EOF' > /home/${USERNAME}/.config/autostart/fcitx5.desktop
@@ -566,6 +567,12 @@ RUN USERNAME="${USERNAME}" bash /tmp/install-material-you-theme.sh && \
     rm -rf /tmp/nyxuri-templates /tmp/noctalia-theme-dynamic.toml \
            /tmp/install-static-wallpapers.sh /tmp/niri-add-colors-include.sh \
            /tmp/install-material-you-theme.sh
+
+# Validate the actual include chain, including the desktop user's optional file.
+RUN if [ "$DESKTOP" = umbriel ]; then \
+        runuser -u "$USERNAME" -- env HOME="/home/$USERNAME" \
+            /usr/bin/umbriel config validate -c /usr/local/share/droidspaces/umbriel-p1.toml --json; \
+    fi
 
 # 阶段 2：将完整的根文件系统导出到 scratch（空白层），以便外部直接提取或打包成 tarfs
 FROM scratch AS export

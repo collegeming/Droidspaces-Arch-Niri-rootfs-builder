@@ -33,7 +33,7 @@ on:
         description: 将候选归档发布为 prerelease（不替换 Arch-Niri）
         required: true
         type: boolean
-        default: true
+        default: false
 permissions:
   contents: write
 
@@ -78,6 +78,8 @@ jobs:
           test -f scripts/umbriel/umbriel-nested.sh
           test -f scripts/umbriel/umbriel-p0-session.sh
           test -f scripts/umbriel/umbriel-p0.toml
+          test -s scripts/umbriel/umbriel-p1.toml
+          test -s scripts/umbriel/umbriel-keybinds.toml
           grep -q 'umbriel-p0-session' scripts/start-desktop-session.sh
 
       - name: 构建候选 rootfs（发行版 umbriel + umbrielfx）
@@ -111,7 +113,10 @@ jobs:
           archive=$(find . -maxdepth 1 -type f -name 'Arch-Umbriel-Droidspaces-rootfs-*.tar.xz' -print -quit)
           test -n "$archive"
           test -s "$archive"
-          xz -t "$archive"
+          # Read the final archive, not the checkout or the Docker build layer.
+          # pipefail also propagates XZ integrity errors at the end of the stream.
+          xz -dc "$archive" | python3 scripts/verify-umbriel-rootfs.py \
+            "$CUSTOM_USERNAME" "$DESKTOP_AUTOSTART" "$APPLY_PREFERENCES"
           sha256sum "$archive" > "$archive.sha256"
           echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
           echo "ARCHIVE_SHA256=$(sha256sum "$archive" | awk '{print $1}')" >> "$GITHUB_ENV"
@@ -150,7 +155,7 @@ jobs:
           - 外层宿主：保留已验证 niri-anland 作为 Anland 传输；启动后自动运行一个 nested Umbriel/umbrielfx，并由 niri 规则全屏显示其 WL-1 表面
           - 桌面壳：外层 niri 不启动 Noctalia；Noctalia 作为 nested Umbriel 的 autostart 客户端运行，其顶栏与壁纸由 Umbriel 合成
           - 渲染路径：发行版 Mesa zink → MaliBridge format ICD；仅 nested Umbriel 进程通过私有 LD_PRELOAD shim 接受 card0 作为 render-capable fd，未修改系统 Mesa/DRM 库
-          - 边界：Umbriel 原生 Anland 后端尚未实现，外层 niri-anland 仍是显示传输与回退路径；这是可交互的 nested 全屏候选，不是最终原生替换
+          - 边界：此镜像使用外层 niri-anland 进行显示传输；原生 Anland 后端由独立工作流构建，不在此镜像中启用
           - 用户：\`${CUSTOM_USERNAME}\`，桌面开机自启：\`${{ inputs.desktop_autostart }}\`
           - 归档：\`${ARCHIVE}\`
           - SHA-256：\`${ARCHIVE_SHA256}\`

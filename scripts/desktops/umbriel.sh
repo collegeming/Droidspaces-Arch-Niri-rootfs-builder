@@ -73,7 +73,7 @@ install_umbriel_arch() {
     pacman -S --noconfirm --needed \
         umbriel wlroots0.20 xdg-desktop-portal-umbriel strace gcc binutils \
         xdg-desktop-portal xdg-desktop-portal-gtk \
-        noctalia swaylock wl-clipboard \
+        noctalia swaylock wl-clipboard kitty nemo \
         brightnessctl playerctl \
         pipewire pipewire-alsa pipewire-pulse wireplumber upower \
         mesa-utils vulkan-tools vulkan-icd-loader libdrm zstd clinfo dmidecode wayland-utils \
