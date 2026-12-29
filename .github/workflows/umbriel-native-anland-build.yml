@@ -10,6 +10,12 @@ name: umbriel-native-anland-build (manual)
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Build the desktop, the standalone MaliBridge client A/B pair, or both
+        type: choice
+        default: all
+        options: [all, desktop, icd]
 
 permissions:
   contents: read
@@ -30,7 +36,35 @@ env:
   ANLAND_COMMIT: 715e8e08c246d0f1808a39c3d2d27e53d9ea8a30
 
 jobs:
+  build-linear-icd:
+    if: inputs.target != 'desktop'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ASEbrahim/MaliBridge
+          ref: 47ec18eaa9d9f83c359d56ba412a17d61ba59a66
+          path: mb-source
+          persist-credentials: false
+      - name: Build the client only, verify both ICDs and package separately
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build libwayland-dev libxcb1-dev libx11-dev
+          bash scripts/umbriel/native/build-linear-icd.sh mb-source "$RUNNER_TEMP/mb-build" "$PWD/mb-out"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: umbriel-linear-icd-${{ github.run_id }}
+          path: mb-out/
+          if-no-files-found: error
+          retention-days: 14
+
   build-wlroots-anland:
+    if: inputs.target != 'icd'
     name: Build patched wlroots 0.20.3 + full Umbriel v1.1.0 (Arch arm64)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120

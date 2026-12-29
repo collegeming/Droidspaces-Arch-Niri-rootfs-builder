@@ -46,6 +46,19 @@ Environment=UMBRIEL_NATIVE_MESA=kopper
 
 Kopper 需要带 EGL 设备选择补丁的 Umbriel。启动器选择设备 0，允许带软件标志的 EGL 设备，并保留 `/opt/mali-stack/current/lib` 下的 GBM 兼容库。缺少该库时，即使日志显示 Mali，内部特效缓冲也可能因导入尺寸不匹配而黑屏。验收时核对 `GL renderer`、`umbriel outputs --json` 的提交计数和实际画面。普通应用由 `[environment]` 指定发行版 EGL，避免 kitty 继承合成器的 Kopper 驱动。
 
+## 独立的 MaliBridge 客户端对照包
+
+在手动构建工作流中，`target=icd` 只构建客户端，`desktop` 只构建桌面，`all` 两项并行。客户端产物 `umbriel-linear-icd-<run_id>` 不会写入桌面包，也不包含服务器。`baseline` 与 `candidate` 均以 `47ec18e` 为基线并扩充 Wayland 格式表；只有 `candidate` 为可共享 LINEAR 图像增加可映射内存类型的回退。
+
+使用新的空目录，先按归档旁的 `.sha256` 校验，再解压并在解压目录执行 `sha256sum -c SHA256SUMS`。有可用 Wayland 会话和 MaliBridge 服务时，按相同命令分别运行 `baseline` 和 `candidate`：
+
+```bash
+VKBRIDGE_SOCKET=/opt/mb-sock/mali.sock VK_DRIVER_FILES="$PWD/candidate/icd.json" \
+  vkcube --wsi wayland
+```
+
+测试默认纹理上传时不要加 `--use_staging`。同时核对选中的 GPU、`vkMapMemory` 日志和立方体表面；能打开窗口不能证明纹理上传成功。命令退出后环境变量自动失效，不改系统 ICD。
+
 ## 回退
 
 ```bash

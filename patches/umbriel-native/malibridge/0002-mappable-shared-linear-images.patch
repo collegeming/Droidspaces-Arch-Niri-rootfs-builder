@@ -1,0 +1,14 @@
+diff --git a/client/memory.c b/client/memory.c
+--- a/client/memory.c
++++ b/client/memory.c
+@@ -467,7 +467,9 @@
+ static void fix_reqs(vkb_device *dev, VkMemoryRequirements *r, int allow_shared)
+ {
+-    r->memoryTypeBits = vkb_mem_bits_to_client(dev->pd, r->memoryTypeBits, allow_shared);
++    /* Only LINEAR images recorded in shared_images may use the buffer mapping fallback. */
++    r->memoryTypeBits = allow_shared ? vkb_mem_buffer_bits_to_client(dev->pd, r->memoryTypeBits, 1)
++                                     : vkb_mem_bits_to_client(dev->pd, r->memoryTypeBits, 0);
+ }
+ 
+ /* Buffers: vkb_mem_buffer_bits_to_client (physdev.c) adds the shared types where the driver's
+  * mask has host-visible types but none of those (the XRing O3). */
