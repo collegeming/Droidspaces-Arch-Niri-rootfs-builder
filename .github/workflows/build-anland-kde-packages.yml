@@ -14,7 +14,7 @@ on:
         description: 'Anland 上游 ref（分支/标签/提交）'
         required: true
         type: string
-        default: legacy
+        default: '5.24'
       publish:
         description: '发布到 Release anland-kde-packages-20261230'
         required: true
