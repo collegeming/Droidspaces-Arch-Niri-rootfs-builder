@@ -20,7 +20,7 @@ if [[ "$display_backend" != anland-wayland ]]; then
     exit 0
 fi
 case "$desktop" in
-    niri) ;;
+    niri|umbriel) ;;
     *) exit 0 ;;
 esac
 

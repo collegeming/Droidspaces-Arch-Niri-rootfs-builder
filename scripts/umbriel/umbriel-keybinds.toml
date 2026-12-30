@@ -11,6 +11,9 @@ mod_key = "Super"
 # Super follows the user's niri habits; Super+T opens kitty inside Umbriel
 # (replacing the built-in window-toggle-floating binding on that chord).
 [keybinds]
+# mark-shot: F1 region capture, F3 pin clipboard image (same as niri desktop).
+"F1" = { action = "spawn /usr/bin/mark-shot", repeat = false }
+"F3" = { action = "spawn /usr/bin/mark-shot --pin-clipboard", repeat = false }
 "Super+T" = { action = "spawn kitty", repeat = false }
 "Super+Return" = { action = "spawn kitty", repeat = false }
 "Super+E" = "spawn nemo"
