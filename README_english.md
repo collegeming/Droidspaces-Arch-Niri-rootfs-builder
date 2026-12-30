@@ -8,7 +8,7 @@ It builds ARM64 Droidspaces rootfs archives for the **Xiaomi Pad 9 Pro Max (M367
 
 | System | Desktop | Default session |
 | --- | --- | --- |
-| Arch Linux | Umbriel + Noctalia | P1 nested desktop; a separate native Anland zero-copy stage/ICD is attached to the Release |
+| Arch Linux | Umbriel + Noctalia | Pure native Anland zero-copy (no niri); release also carries reusable stage/ICD assets |
 | Arch Linux | niri + Noctalia | `niri-anland` |
 | Fedora 45 | KDE Plasma 6.8 | Anland-patched KWin |
 
@@ -28,21 +28,21 @@ See [`docs/xring-o3-deploy.md`](docs/xring-o3-deploy.md) for the full per-system
 
 - **`.github/workflows/build-xring-o3-release.yml`** — choose `all`, `arch-umbriel`, `arch-niri` or `fedora-kde`; builds the selected rootfs images and, for Umbriel, the native Anland stage and zero-copy ICD; publishes one GitHub Release containing all selected systems, `SHA256SUMS`, `install-umbriel-native-release.sh` and the deployment guide. `image_version` is also the immutable Release tag.
 - `build-rootfs-releases.yml` / `-en.yml` — generic single-system builds; `desktop` now includes `Umbriel`. With `device_profile=xring-o3`, only Arch+niri, Arch+umbriel and Fedora-45+kde are accepted.
-- `build-umbriel-rootfs.yml` — P1 nested Arch+Umbriel rootfs only.
+- `build-umbriel-rootfs.yml` — legacy P1 nested Arch+Umbriel fallback/debug only; not part of the three-system Release.
 - `umbriel-native-anland-build.yml` — builds the native Anland wlroots/Umbriel stage and the MaliBridge zero-copy client ICD; also called by the three-system workflow.
 - `build-anland-kde-packages.yml` — builds Anland-patched KWin RPMs for Fedora 45 into the versioned `anland-kde-packages-20261230` Release.
 
 Pinned upstreams: wlroots `0.20.3`, Umbriel `v1.1.0`, Anland `5.24`, xring kit `c3a4ea4a…`.
 
-## Arch + Umbriel: P1 rootfs and native zero-copy stage
+## Arch + Umbriel: pure native zero-copy rootfs
 
-The rootfs boots the P1 nested session (outer `niri-anland`, inner Umbriel/Noctalia with a software-rendering workaround) so it works immediately and remains the fallback. The Release also contains:
+The three-system workflow builds the native Anland stage/ICD first, embeds them into the Arch+Umbriel rootfs, generates the `zc3` profile, removes the P1 `desktop-session.service` autostart and enables `umbriel-native-session.service` by default. **The image does not install niri-anland/niri**; Umbriel's native Anland backend drives `ANLAND-1` directly. The Release also contains:
 
 - `umbriel-native-stage-*.tar.gz` — wlroots 0.20.3 with the in-tree Anland output backend, Umbriel patches, `libdisplay_producer.so`;
 - `umbriel-linear-icd.tar.gz` — MaliBridge zero-copy clients (`desktop`, `hook-fixed`, etc.);
 - `install-umbriel-native-release.sh` — verifies checksums, installs the stage/session, creates an isolated `zc3` DMA-BUF profile, and leaves the running session untouched.
 
-Run it inside the container as root, then follow the printed activation commands to disable `desktop-session.service`, install `90-umbriel-dmabuf.conf`, and enable `umbriel-native-session.service`. `60-arch-umbriel.conf` is installed when absent to make the native and P1 services mutually exclusive.
+These assets are for manual upgrades/repairs or adding the native profile to another rootfs. Run the installer inside the container as root if needed; it leaves the running session untouched.
 
 ## Preferences
 
@@ -57,7 +57,7 @@ Assets live under `scripts/preferences/assets/` and are applied by `scripts/pref
 ## GPU / zero-copy boundaries
 
 - Do not create `renderD128`, overwrite system Mesa, or run global `ldconfig`. Chromium/Electron/Xwayland use distribution Mesa + adapted ICD; WebKit uses `libdrmfake`; containers have no user namespaces.
-- Native Umbriel `zc3` was verified on the device: 3408×2272@120, 2x scale, Noctalia/kitty sharing 6/3 DMA-BUF inodes with the compositor, a new terminal with 3 DMA-BUFs and 0 SHM pools, 31m52s uptime without restart or budget refusal. P1 nested uses llvmpipe and is not a zero-copy path.
+- Native Umbriel `zc3` was verified on the device: 3408×2272@120, 2x scale, Noctalia/kitty sharing 6/3 DMA-BUF inodes with the compositor, a new terminal with 3 DMA-BUFs and 0 SHM pools, 31m52s uptime without restart or budget refusal. The legacy P1 nested workflow uses llvmpipe and is not a zero-copy path.
 - Application-to-compositor DMA-BUF is evidenced; direct scanout is not claimed. Startup still logs one `Failed to pick primary buffer format` before normal output.
 
 ## Related projects

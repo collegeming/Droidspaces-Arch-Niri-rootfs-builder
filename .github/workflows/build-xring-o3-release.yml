@@ -58,37 +58,97 @@ concurrency:
 
 jobs:
   arch-umbriel:
-    name: Arch + Umbriel/Noctalia
+    name: Arch + Umbriel/Noctalia（纯原生，无 niri）
     if: ${{ inputs.build_scope == 'all' || inputs.build_scope == 'arch-umbriel' }}
-    uses: ./.github/workflows/build-rootfs-core.yml
-    with:
-      ui_language: zh
-      build_target: Arch
-      custom_username: ${{ inputs.custom_username }}
-      desktop: Umbriel
-      desktop_autostart: ${{ inputs.desktop_autostart }}
-      display_backend: anland-wayland
-      PulseAudio: none
-      enable_zh_tz: true
-      enable_mesa: true
-      nosnap: true
-      enable_systemd257: false
-      enable_srf: ${{ inputs.enable_fcitx5 }}
-      enable_binfmt: false
-      enable_yj: true
-      enable_kfgj: false
-      enable_zip: true
-      enable_docker: false
-      wayland_package_repository: collegeming/xring-o3-droidspaces-package
-      apply_preferences: ${{ inputs.apply_preferences }}
-      device_profile: xring-o3
-      mali_stack_bundle_url: https://github.com/collegeming/xring-o3-droidspaces-package/releases/download/xring-o3-mali-stack-2026.11.12/xring-o3-mali-stack-2026.11.12-v1.tar.zst
-      mali_stack_bundle_sha256: b628b688ccd287a4d7c953c4ae93743b9a79d4e0e6f1cdaac15a2f7e047d3e06
-      mali_stack_version: 2026.11.12-v1
-      output_scale: "2"
-      output_mode: native
-      build_id: ${{ inputs.image_version }}
-      publish_release: false
+    needs: native
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+
+      - name: 下载 Umbriel 原生桌面 stage
+        uses: actions/download-artifact@v7
+        with:
+          pattern: "umbriel-native-anland-full-*"
+          path: _native_artifacts
+
+      - name: 下载 Umbriel 零拷贝客户端 ICD
+        uses: actions/download-artifact@v7
+        with:
+          pattern: "umbriel-linear-icd-*"
+          path: _icd_artifacts
+
+      - name: 准备嵌入 rootfs 的原生资产
+        run: |
+          set -euo pipefail
+          stage_tar="$(find _native_artifacts -type f -name 'umbriel-native-stage-*.tar.gz' -print -quit)"
+          icd_tar="$(find _icd_artifacts -type f -name 'umbriel-linear-icd.tar.gz' -print -quit)"
+          test -n "$stage_tar"
+          test -n "$icd_tar"
+          rm -rf native-assets/stage native-assets/icd
+          mkdir -p native-assets/stage native-assets/icd
+          cp "$stage_tar" native-assets/stage.tar.gz
+          cp "$icd_tar" native-assets/icd.tar.gz
+          tar -xzf native-assets/stage.tar.gz -C native-assets/stage --strip-components=1 --no-same-owner
+          tar -xzf native-assets/icd.tar.gz -C native-assets/icd --no-same-owner
+          (cd native-assets/stage && sha256sum -c SHA256SUMS)
+          (cd native-assets/icd && sha256sum -c SHA256SUMS)
+
+      - name: 构建纯 Arch + Umbriel/Noctalia rootfs（无 niri）
+        env:
+          CUSTOM_USERNAME: ${{ inputs.custom_username }}
+          DESKTOP_AUTOSTART: ${{ inputs.desktop_autostart }}
+          ENABLE_FCITX5: ${{ inputs.enable_fcitx5 }}
+          IMAGE_VERSION: ${{ inputs.image_version }}
+          APPLY_PREFERENCES: ${{ inputs.apply_preferences }}
+          ANLAND_RELEASE_REPOSITORY: collegeming/xring-o3-droidspaces-package
+          DROIDSPACES_DEVICE_PROFILE: xring-o3
+          MALI_STACK_VERSION: 2026.11.12-v1
+          MALI_STACK_BUNDLE_URL: https://github.com/collegeming/xring-o3-droidspaces-package/releases/download/xring-o3-mali-stack-2026.11.12/xring-o3-mali-stack-2026.11.12-v1.tar.zst
+          MALI_STACK_BUNDLE_SHA256: b628b688ccd287a4d7c953c4ae93743b9a79d4e0e6f1cdaac15a2f7e047d3e06
+          OUTPUT_SCALE: "2"
+          OUTPUT_MODE: native
+          UMBRIEL_NATIVE: "true"
+        run: |
+          set -euo pipefail
+          chmod +x build_rootfs-native.sh scripts/desktops/umbriel.sh
+          ./build_rootfs-native.sh \
+            -i Arch.Dockerfile \
+            -v "$IMAGE_VERSION" \
+            -K Umbriel \
+            -L "$DESKTOP_AUTOSTART" \
+            -B anland-wayland \
+            -P none \
+            -g true \
+            -a false \
+            -b true \
+            -c true \
+            -d false \
+            -e true \
+            -f false \
+            -h "$ENABLE_FCITX5" \
+            -n true \
+            -S false \
+            -u "$CUSTOM_USERNAME"
+          archive="$(find . -maxdepth 1 -type f -name 'Arch-Umbriel-Droidspaces-rootfs-*.tar.xz' -print -quit)"
+          test -n "$archive"
+          python3 scripts/verify-umbriel-native-rootfs.py "$archive" "$CUSTOM_USERNAME" "$APPLY_PREFERENCES"
+          sha256sum "$archive" > "$archive.sha256"
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+          echo "ARCHIVE_SHA256=$(sha256sum "$archive" | awk '{print $1}')" >> "$GITHUB_ENV"
+          ls -lh "$archive"
+
+      - name: 上传纯 Umbriel rootfs 产物
+        uses: actions/upload-artifact@v6
+        with:
+          name: Arch-Umbriel-native-rootfs
+          path: |
+            Arch-Umbriel-Droidspaces-rootfs-*.tar.xz
+            Arch-Umbriel-Droidspaces-rootfs-*.tar.xz.sha256
+          retention-days: 3
+          if-no-files-found: error
 
   arch-niri:
     name: Arch + niri/Noctalia
@@ -249,7 +309,7 @@ jobs:
             echo "| 系统 | 桌面 | RootFS 归档 | 附加资产 |"
             echo "| --- | --- | --- | --- |"
             if ls release_assets/Arch-Umbriel-*.tar.xz >/dev/null 2>&1; then
-              echo "| Arch Linux | Umbriel + Noctalia（原生 Anland 零拷贝） | \`$(basename release_assets/Arch-Umbriel-*.tar.xz)\` | 原生 stage、零拷贝 ICD、独立安装脚本 |"
+              echo "| Arch Linux | Umbriel + Noctalia（纯原生 Anland 零拷贝，无 niri） | \`$(basename release_assets/Arch-Umbriel-*.tar.xz)\` | 原生 stage、零拷贝 ICD、独立安装脚本 |"
             fi
             if ls release_assets/Arch-Niri-*.tar.xz >/dev/null 2>&1; then
               echo "| Arch Linux | niri + Noctalia | \`$(basename release_assets/Arch-Niri-*.tar.xz)\` | 无需附加资产 |"
@@ -260,7 +320,7 @@ jobs:
             echo
             echo "## Arch + Umbriel/Noctalia 说明"
             echo
-            echo "RootFS 默认启动外层 niri-anland + 内层 Umbriel P1 嵌套桌面，便于首次导入即可用。要启用本机已验证的 Umbriel 原生 Anland 零拷贝桌面（zc3 路径），请在容器内使用本 Release 的 \`umbriel-native-stage-*.tar.gz\`、\`umbriel-linear-icd.tar.gz\` 和 \`install-umbriel-native-release.sh\` 安装独立 profile；安装器不会自动切换当前桌面。完整命令见 Release 附件 \`xring-o3-deploy.md\`。"
+            echo "Arch + Umbriel RootFS 已内置原生 Anland 零拷贝 stage 与客户端 ICD，默认启用 \`umbriel-native-session.service\` 和 \`zc3\` profile；**不安装 niri-anland 或 niri**，显示链为 Umbriel Anland 后端直达 ANLAND-1。Release 另附 \`umbriel-native-stage-*.tar.gz\`、\`umbriel-linear-icd.tar.gz\` 与 \`install-umbriel-native-release.sh\`，用于手动升级或重装独立 profile（安装器不会自动切换当前桌面）。完整命令见 Release 附件 \`xring-o3-deploy.md\`。"
             echo
             echo "## 设备复刻前提"
             echo
@@ -273,7 +333,7 @@ jobs:
             echo "## 已知边界"
             echo
             echo "- 三个系统共用 MaliBridge GPU 栈；容器内没有 renderD，依赖 card0 兼容路径。"
-            echo "- Arch + Umbriel 的 P1 嵌套 rootfs 与原生零拷贝 stage 是分开的交付物；原生 stage 需要手动安装并切换服务。"
+            echo "- Arch + Umbriel 为纯原生 Anland 镜像，不含 niri-anland；P1 嵌套仅保留在独立手动工作流 \`build-umbriel-rootfs.yml\`，不在本三系统 Release 中。"
             echo "- 零拷贝证据覆盖应用窗口缓冲到合成器；不宣称直接 scanout 或所有应用无 SHM 辅助表面。"
             echo "- 构建工作流使用滚动软件源；同一提交重建不保证逐字节相同的 rootfs，请以本次 Release 的 SHA-256 为准。"
             echo

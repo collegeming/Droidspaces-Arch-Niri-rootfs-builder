@@ -3,6 +3,7 @@ FROM ogarcia/archlinux AS customizer
 #######################################################
 ARG DESKTOP
 ARG DESKTOP_AUTOSTART
+ARG UMBRIEL_NATIVE=false
 ARG PulseAudio
 ARG ENABLE_zh_tz_ARG
 ARG ENABLE_binfmt_ARG
@@ -153,12 +154,15 @@ RUN chmod +x /usr/local/sbin/install-anland-* /usr/local/sbin/install-mesa /usr/
 # 启用 Anland 时从固定滚动 GitHub Release 安装对应桌面的 ARM64 包。
 # Umbriel bring-up 暂借已验证的 niri-anland 作为外层 Wayland 宿主；安装器
 # install-anland-desktop 将 umbriel 映射到 niri 包，直到原生后端完成。
-RUN if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
+RUN if [ "$DISPLAY_BACKEND" = "anland-wayland" ] && \
+        { [ "$DESKTOP" != "umbriel" ] || [ "$UMBRIEL_NATIVE" != "true" ]; }; then \
         echo "--> [enabled] Installing Anland $DESKTOP packages (${ANLAND_PACKAGE_REVISION})..." && \
         ANLAND_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
         ANLAND_NIRI_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
         /usr/local/sbin/install-anland-desktop "$DESKTOP" --1 && \
         echo "--> [enabled] Anland $DESKTOP support installed"; \
+    elif [ "$DESKTOP" = "umbriel" ] && [ "$UMBRIEL_NATIVE" = "true" ]; then \
+        echo "--> [native] 跳过 niri-anland 包；使用原生 Umbriel Anland 后端"; \
     fi
 
 # 本镜像的合成器二进制名是 niri-anland；大量工具（mark-shot 的窗口识别、
@@ -245,7 +249,7 @@ INPUT_METHOD=fcitx
 EOF
 fi
     echo 'export XDG_RUNTIME_DIR=/run/user/$(id -u)' >> /home/${USERNAME}/.bashrc
-    OUTPUT_SCALE="${OUTPUT_SCALE}" OUTPUT_MODE="${OUTPUT_MODE}" \
+    OUTPUT_SCALE="${OUTPUT_SCALE}" OUTPUT_MODE="${OUTPUT_MODE}" UMBRIEL_NATIVE="${UMBRIEL_NATIVE}" \
         /usr/local/sbin/configure-desktop "$DESKTOP" "$DISPLAY_BACKEND" "$DESKTOP_AUTOSTART" "$USERNAME"
     rm -rf /tmp/droidspaces-start
 EOF_RUN
@@ -568,10 +572,50 @@ RUN USERNAME="${USERNAME}" bash /tmp/install-material-you-theme.sh && \
            /tmp/install-static-wallpapers.sh /tmp/niri-add-colors-include.sh \
            /tmp/install-material-you-theme.sh
 
+# 纯 Umbriel 原生 Anland 镜像：把 CI 构建的 stage/ICD 嵌入 rootfs，生成独立
+# zc3 DMA-BUF profile，禁用 P1 desktop-session、默认启用原生服务。普通
+# niri/P1 构建没有 native-assets 内容，此步骤不执行。
+COPY native-assets/ /tmp/native-assets/
+RUN if [ "$DESKTOP" = "umbriel" ] && [ "$UMBRIEL_NATIVE" = "true" ]; then \
+        set -eu; \
+        cd /tmp/native-assets; \
+        test -f stage.tar.gz; \
+        test -d stage/deploy; \
+        test -d icd/desktop; \
+        stage_sha="$(sha256sum stage.tar.gz | awk '{print $1}')"; \
+        UMBRIEL_NATIVE_STAGE_SHA256="$stage_sha" \
+            bash stage/deploy/install-native-stage.sh stage.tar.gz; \
+        bash /opt/umbriel-native/current/deploy/install-native-session.sh; \
+        bash /opt/umbriel-native/current/deploy/prepare-dmabuf-profile.sh \
+            stage icd zc3; \
+        install -d -m 0755 /etc/systemd/system/umbriel-native-session.service.d; \
+        install -m 0644 /opt/umbriel-native/profiles/zc3/90-umbriel-dmabuf.conf \
+            /etc/systemd/system/umbriel-native-session.service.d/90-umbriel-dmabuf.conf; \
+        install -d -m 0755 /etc/systemd/system/multi-user.target.wants; \
+        rm -f /etc/systemd/system/multi-user.target.wants/desktop-session.service; \
+        ln -sfn /etc/systemd/system/umbriel-native-session.service \
+            /etc/systemd/system/multi-user.target.wants/umbriel-native-session.service; \
+        rm -f /etc/systemd/system/desktop-session.service \
+            /usr/local/share/droidspaces/niri-default-config.kdl \
+            /usr/local/share/droidspaces/umbriel-p1.toml \
+            /usr/local/bin/umbriel-p0-session \
+            /usr/local/bin/umbriel-nested \
+            /usr/local/bin/umbriel-nested-shell; \
+        rm -rf /tmp/native-assets; \
+        echo "--> [native] zc3 profile installed and enabled"; \
+    else \
+        rm -rf /tmp/native-assets; \
+    fi
+
 # Validate the actual include chain, including the desktop user's optional file.
 RUN if [ "$DESKTOP" = umbriel ]; then \
-        runuser -u "$USERNAME" -- env HOME="/home/$USERNAME" \
-            /usr/bin/umbriel config validate -c /usr/local/share/droidspaces/umbriel-p1.toml --json; \
+        if [ "$UMBRIEL_NATIVE" = "true" ]; then \
+            runuser -u "$USERNAME" -- env HOME="/home/$USERNAME" \
+                /usr/bin/umbriel config validate -c /opt/umbriel-native/profiles/zc3/desktop.toml --json; \
+        else \
+            runuser -u "$USERNAME" -- env HOME="/home/$USERNAME" \
+                /usr/bin/umbriel config validate -c /usr/local/share/droidspaces/umbriel-p1.toml --json; \
+        fi; \
     fi
 
 # 阶段 2：将完整的根文件系统导出到 scratch（空白层），以便外部直接提取或打包成 tarfs

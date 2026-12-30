@@ -71,7 +71,7 @@ install_umbriel_arch() {
     # the portal. Install the packaged runtime rather than building a private
     # prefix, so the candidate can be reproduced from pacman metadata alone.
     pacman -S --noconfirm --needed \
-        umbriel wlroots0.20 xdg-desktop-portal-umbriel strace gcc binutils \
+        umbriel wlroots0.20 xorg-xwayland xdg-desktop-portal-umbriel strace gcc binutils \
         xdg-desktop-portal xdg-desktop-portal-gtk \
         noctalia swaylock wl-clipboard kitty nemo \
         brightnessctl playerctl \

@@ -17,6 +17,7 @@ source "$REPO_DIR/scripts/lib/rootfs-config.sh"
 : "${DROIDSPACES_DEVICE_PROFILE:=}"
 : "${OUTPUT_SCALE:=2}"
 : "${OUTPUT_MODE:=native}"
+: "${UMBRIEL_NATIVE:=false}"
 
 # Docker 构建上下文无法访问宿主机目录；本地目录模式只适用于独立安装脚本。
 # 镜像构建必须用可下载归档 + SHA256，避免把宿主机路径传进容器后静默失败。
@@ -188,6 +189,22 @@ if [[ "$DESKTOP" == none && "$DESKTOP_AUTOSTART" == true ]]; then
   echo "错误：桌面为 none 时不能启用桌面自启动。" >&2
   exit 1
 fi
+case "$UMBRIEL_NATIVE" in
+  true|false) ;;
+  *) echo "错误：UMBRIEL_NATIVE 只支持 true 或 false（当前：$UMBRIEL_NATIVE）。" >&2; exit 1 ;;
+esac
+if [ "$UMBRIEL_NATIVE" = true ]; then
+  if [ "$DESKTOP" != umbriel ] || [ "$DISPLAY_BACKEND" != anland-wayland ]; then
+    echo "错误：UMBRIEL_NATIVE=true 只适用于 Arch + Umbriel + anland-wayland。" >&2
+    exit 1
+  fi
+  for f in native-assets/stage.tar.gz native-assets/stage/SHA256SUMS \
+           native-assets/stage/deploy/install-native-stage.sh \
+           native-assets/icd/SHA256SUMS native-assets/icd/desktop/libvulkan_droidbridge.so; do
+    [ -r "$f" ] || { echo "错误：纯 Umbriel 原生构建缺少 $f。" >&2; exit 1; }
+  done
+  echo " 纯 Umbriel 原生 Anland：true（启用 zc3 profile，跳过 niri-anland 包）"
+fi
 
 echo "========================================================="
 echo " 开始构建项目 : $PREFIX"
@@ -265,6 +282,7 @@ EXTRA_BUILD_ARGS=(
   --build-arg "APPLY_PREFERENCES=$APPLY_PREFERENCES"
   --build-arg "PREFERENCES_PROFILE=$PREFERENCES_PROFILE"
   --build-arg "PREFERENCES_STRICT=$PREFERENCES_STRICT"
+  --build-arg "UMBRIEL_NATIVE=$UMBRIEL_NATIVE"
 )
 # Mali 栈参数由下面的显式 --build-arg 传入一次，避免重复。
 

@@ -6,7 +6,7 @@
 
 | 系统 | 桌面 | 默认会话 | 定位 |
 | --- | --- | --- | --- |
-| **Arch Linux** | **Umbriel + Noctalia** | P1 嵌套桌面；Release 另附原生 Anland 零拷贝 stage/ICD | 已完成原生 `zc3` 真机验收 |
+| **Arch Linux** | **Umbriel + Noctalia** | 原生 Anland 零拷贝（无 niri）；Release 另附可重装的 stage/ICD | 已完成原生 `zc3` 真机验收 |
 | **Arch Linux** | **niri + Noctalia** | `niri-anland` | 长期验证路径 |
 | **Fedora 45** | **KDE Plasma 6.8** | Anland patched KWin | Fedora 新系统与 MaliBridge 适配路径 |
 
@@ -65,15 +65,16 @@
 
 | 系统 | 归档名 | 桌面/显示链 | 附加资产 |
 | --- | --- | --- | --- |
-| Arch + Umbriel/Noctalia | `Arch-Umbriel-Droidspaces-rootfs-aarch64-<version>.tar.xz` | 默认 P1：外层 `niri-anland` + 内层嵌套 Umbriel/Noctalia；原生 `zc3` 使用独立 Anland 后端 | `umbriel-native-stage-*.tar.gz`、`umbriel-linear-icd.tar.gz`、`install-umbriel-native-release.sh` |
+| Arch + Umbriel/Noctalia | `Arch-Umbriel-Droidspaces-rootfs-aarch64-<version>.tar.xz` | **纯原生 Anland**：不安装 niri-anland/niri，默认 `umbriel-native-session.service` + `zc3` profile；显示链直达 `ANLAND-1` | `umbriel-native-stage-*.tar.gz`、`umbriel-linear-icd.tar.gz`、`install-umbriel-native-release.sh` |
 | Arch + niri/Noctalia | `Arch-Niri-Droidspaces-rootfs-aarch64-<version>.tar.xz` | `niri-anland` + Noctalia | 无 |
 | Fedora 45 + KDE | `Fedora-KDE-Droidspaces-rootfs-aarch64-<version>.tar.xz` | `startplasma-wayland` + Anland patched KWin 6.8 | 无 |
 
-### Arch + Umbriel 的两个层次
+### Arch + Umbriel 的纯原生实现
 
-- **P1 嵌套 rootfs（默认启动）**：外层 `niri-anland` 只负责 Anland 显示传输，内层运行发行版 `umbriel 1.1.0` + Noctalia；内层使用软件渲染 workaround，保证首次导入即可显示。它用于初始可用和回退。
-- **原生 Anland 零拷贝（推荐，需安装 stage）**：`patches/umbriel-native/` 提供 wlroots 0.20.3 的 Anland 输出后端、Umbriel 补丁和 MaliBridge 零拷贝补丁；`umbriel-native-anland-build.yml` 在 ARM64 CI 中构建 `umbriel-native-stage-*.tar.gz` 与 `umbriel-linear-icd.tar.gz`。安装后使用 `ANLAND-1` 直接输出，应用与 Noctalia 通过 MaliBridge DMA-BUF 呈现。
-- 两者是**分开的交付物**：rootfs 默认仍启动 P1；安装原生 stage 并切换服务后才会启用 `zc3` 零拷贝桌面。安装器不会自动切换运行中的会话。
+- `patches/umbriel-native/` 提供 wlroots 0.20.3 的 Anland 输出后端、Umbriel 补丁和 MaliBridge 零拷贝补丁；`umbriel-native-anland-build.yml` 在 ARM64 CI 中构建 `umbriel-native-stage-*.tar.gz` 与 `umbriel-linear-icd.tar.gz`。
+- 三系统工作流先构建原生 stage/ICD，再把它们嵌入 Arch+Umbriel rootfs，生成独立 `zc3` profile，禁用并移除 P1 的 `desktop-session.service`，默认启用 `umbriel-native-session.service`。**镜像中不安装 niri-anland/niri**，显示链为 Umbriel Anland 后端直达 `ANLAND-1`。
+- Release 仍附带 stage、ICD 和 `install-umbriel-native-release.sh`，用于手动升级、修复或给已有 rootfs 加装独立 profile；安装器不会自动切换运行中的会话。
+- 旧的 P1 嵌套 rootfs（外层 niri-anland + 内层软件渲染 Umbriel）只保留在独立手动工作流 `build-umbriel-rootfs.yml` 作为回退/调试，不再进入三系统 Release。
 
 ## 2. 构建工作流与 Release
 
@@ -94,8 +95,8 @@
 
 ### 2.2 单系统与手动工作流
 
-- `build-rootfs-releases.yml` / `build-rootfs-releases-en.yml`：通用单系统构建，`desktop` 选择中已包含 `Umbriel`；`device_profile=xring-o3` 时只接受 Arch+niri、Arch+umbriel、Fedora-45+kde。
-- `build-umbriel-rootfs.yml`：只构建 P1 嵌套 Umbriel rootfs，不包含原生 stage；用于单独验证 P1。
+- `build-rootfs-releases.yml` / `build-rootfs-releases-en.yml`：通用单系统构建，`desktop` 选择中已包含 `Umbriel`（该入口的 Umbriel 是 P1 回退构建）；`device_profile=xring-o3` 时只接受 Arch+niri、Arch+umbriel、Fedora-45+kde。要构建纯原生无 niri 的 Arch+Umbriel，请使用三系统统一工作流。
+- `build-umbriel-rootfs.yml`：只构建旧的 P1 嵌套 Umbriel rootfs（含 niri-anland，用于回退/调试），不进入三系统 Release。
 - `umbriel-native-anland-build.yml`：构建原生 Anland 后端桌面 stage 与零拷贝客户端 ICD；可手动运行，也被三系统工作流调用。
 - `build-anland-kde-packages.yml`：从 Fedora 45 KWin SRPM 构建 Anland patched KWin RPM，发布到版本化 Release `anland-kde-packages-20261230`；Fedora rootfs 构建会读取该 Release。
 
@@ -148,7 +149,7 @@
 | 受管片段 | `/usr/local/share/droidspaces/umbriel-preferences.toml`（来自 `assets/umbriel/preferences.toml`） | 每次构建按模板重写；包含外观、输入、窗口/层规则和默认半屏布局 |
 | 用户覆盖 | `~/.config/umbriel/preferences.toml`（模板 `assets/umbriel/user-preferences.toml`） | 文件不存在时才生成注释模板；已有内容保留，不覆盖用户修改 |
 
-P1 主配置和原生 profile 都按“受管片段 → 用户覆盖”的 `[include.optional]` 顺序加载，用户层可覆盖同名键。受管片段默认包含：
+原生 profile 按“受管片段 → 用户覆盖”的 `[include.optional]` 顺序加载，用户层可覆盖同名键；P1 回退模板也使用同一加载链。受管片段默认包含：
 
 ```toml
 [layout.scrolling]
@@ -160,7 +161,7 @@ center_focused = "never"
 tiled_edge_resize = true
 ```
 
-因此新 rootfs 默认就是半屏平铺，并支持拖动平铺窗口边缘调整宽度；需要个人宽度或开关时，在用户文件写同名键即可。构建时 `step_umbriel` 会用 `umbriel config validate` 校验 P1 组合配置，校验失败会回滚受管片段。
+因此新 rootfs 默认就是半屏平铺，并支持拖动平铺窗口边缘调整宽度；需要个人宽度或开关时，在用户文件写同名键即可。构建时 `step_umbriel` 会用 `umbriel config validate` 校验组合配置，校验失败会回滚受管片段；纯原生构建随后再校验 `zc3` 的 `desktop.toml`。
 
 ### 4.2 从 niri 同步到 Umbriel 的偏好
 
@@ -180,7 +181,7 @@ tiled_edge_resize = true
 
 - Arch 的 kitty、fish/tide/reef、fastfetch、Rime、Nemo、GTK、nvim、Noctalia 胶囊顶栏等仍由 `apply-preferences.sh` 分步安装，详见脚本中的 `STEPS` 和各 `step_*`。
 - Fedora KDE 的 kitty/fish/foot/fastfetch/Rime/Chromium/Zen 等由 `scripts/configure-fedora-kde.sh` 处理；不执行 Arch 专属的 pacman 镜像与 `apply-preferences.sh`。
-- 重建 rootfs 时 `APPLY_PREFERENCES=false` 会跳过 Arch 偏好；Umbriel 的受管片段与用户模板也不会写入，P1 按主配置默认值启动。
+- 重建 rootfs 时 `APPLY_PREFERENCES=false` 会跳过 Arch 偏好；Umbriel 的受管片段与用户模板也不会写入，原生 profile 使用默认值启动。
 
 ## 5. 设备部署速查
 
@@ -189,13 +190,13 @@ tiled_edge_resize = true
 | 系统 | 导入后的默认会话 | 关键操作 |
 | --- | --- | --- |
 | Arch + niri/Noctalia | `desktop-session.service` → `niri-anland` | 导入 `Arch-Niri` rootfs，配置 Anland/GPU 后启动容器，前台打开 Anland consumer |
-| Arch + Umbriel/Noctalia | `desktop-session.service` → P1 嵌套 Umbriel | 同上；需要原生零拷贝时安装 Release 的 stage/ICD，生成 `zc3` profile 后切换到 `umbriel-native-session.service` |
+| Arch + Umbriel/Noctalia | `umbriel-native-session.service` → Umbriel 原生 Anland（无 niri） | 导入 rootfs 后直接启动容器；`zc3` profile 已内置。需要重装/升级时使用 Release 的 stage/ICD 与独立安装脚本 |
 | Fedora 45 + KDE | `desktop-session.service` → `startplasma-wayland` + patched KWin | 导入 `Fedora-KDE` rootfs，配置相同；确认 `kwin` 为 `.anland` 包，不要升级覆盖 |
 
 ## 6. 验证基线与已知边界
 
 - **原生 Umbriel `zc3` 真机验收**：`ANLAND-1` 3408×2272@120、2x 缩放；Noctalia 与 kitty 分别与合成器共享 6 和 3 个 DMA-BUF inode；正式桌面新建终端的 3 个 1672×2160 缓冲共 33 次 attach、0 个 SHM 池；连续运行 31 分 52 秒无重启、无预算拒绝/设备丢失，两次重连成功。证据与边界见 [`docs/umbriel-candidate.md`](docs/umbriel-candidate.md) 与设备验收记录。
-- **P1 嵌套**：内层当前使用 llvmpipe 软件呈现，外层 niri 只做传输；这是可回退路径，不是零拷贝实现。
+- **P1 嵌套**：仅保留在独立手动工作流中；内层当前使用 llvmpipe 软件呈现，外层 niri 只做传输，不是零拷贝实现，也不进入三系统 Release。
 - **Anland 本体**：设备上安装的是上游 5.24；新增的是 wlroots Anland 后端和 Umbriel/MaliBridge 补丁。未修改 Anland 源码，也没有向 Anland 上游提交 PR。
 - **GPU 硬约束**：不要创建 `renderD128`；不要覆盖系统 Mesa 或执行全局 `ldconfig`；Chromium/Electron/Xwayland 使用发行版 Mesa + 适配 ICD；WebKit 走 `libdrmfake`；容器无 userns，Electron 依赖 SUID helper 或 `--no-sandbox`；单客户端 MaliBridge 预算默认 2048 MB，避免在 live 会话运行整屏 WebKit 动画。
 - **Fedora KDE**：使用发行版 Mesa + zink + format ICD；`KWIN_RENDER_NODES=/dev/dri/card0`；KWin 由版本化 Release `anland-kde-packages-20261230`（KWin 6.8.4，Anland 5.24）安装，升级需重建。三系统工作流 52756231113 已成功构建三套 rootfs 与原生 stage/ICD，并发布 Release `xring-o3-20261230`。

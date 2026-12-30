@@ -112,61 +112,16 @@ for f in *.tar.xz; do xz -t "$f"; done
 
 ### 3.2 Arch + Umbriel/Noctalia
 
-#### 第一步：P1 嵌套桌面（默认，先保证可用）
+这个 rootfs 是**纯原生 Anland 镜像**：不安装 `niri-anland`/`niri`，不包含 P1 嵌套会话；构建时已将原生 stage 与客户端 ICD 嵌入，生成独立 `zc3` profile，默认启用 `umbriel-native-session.service`。
 
 1. 创建 `Arch-Umbriel` 容器，导入 `Arch-Umbriel-Droidspaces-rootfs-*.tar.xz`，写入第 1.3 节配置。
-2. 启动容器并打开 Anland 窗口。默认 `desktop-session.service` 启动外层 `niri-anland` + 内层 P1 嵌套 Umbriel/Noctalia；此时内层是软件呈现 workaround，用于首次可用和回退。
-3. 检查：
+2. 启动容器并打开 Anland consumer 窗口。默认服务为：
    ```sh
-   adb shell su -c '/data/local/Droidspaces/bin/droidspaces -n Arch-Umbriel run -- systemctl status desktop-session'
+   adb shell su -c '/data/local/Droidspaces/bin/droidspaces -n Arch-Umbriel run -- systemctl status umbriel-native-session.service'
    ```
-   看到壁纸、顶栏和半屏终端后，再决定是否切换到原生零拷贝。
-
-#### 第二步：安装原生 Anland 零拷贝 stage（可选，推荐）
-
-把 Release 中的以下文件复制到容器内 `/root/`：
-
-- `umbriel-native-stage-<run_id>.tar.gz` 与 `.sha256`
-- `umbriel-linear-icd.tar.gz` 与 `.sha256`
-- `install-umbriel-native-release.sh`
-
-在容器内以 root 执行（不会自动切换当前桌面）：
+3. 检查原生输出与客户端：
 
 ```bash
-cd /root
-bash install-umbriel-native-release.sh \
-  umbriel-native-stage-<run_id>.tar.gz \
-  umbriel-linear-icd.tar.gz \
-  zc3
-```
-
-脚本会校验 SHA-256、安装 stage 与会话单元、生成独立 `/opt/umbriel-native/profiles/zc3/`，并打印后续切换命令。若脚本不存在，也可手动依次执行：
-
-```bash
-UMBRIEL_NATIVE_STAGE_SHA256=<stage-sha256> \
-  bash <stage-dir>/deploy/install-native-stage.sh <stage-archive>
-bash /opt/umbriel-native/current/deploy/install-native-session.sh
-bash /opt/umbriel-native/current/deploy/prepare-dmabuf-profile.sh \
-  <stage-dir> <icd-dir> zc3
-```
-
-#### 第三步：切换到 `zc3` 原生桌面
-
-保存工作，保持 Anland consumer 在前台。在容器内以 root 执行：
-
-```bash
-systemctl disable --now desktop-session.service
-install -d -m 0755 /etc/systemd/system/umbriel-native-session.service.d
-install -m 0644 /opt/umbriel-native/profiles/zc3/90-umbriel-dmabuf.conf \
-  /etc/systemd/system/umbriel-native-session.service.d/90-umbriel-dmabuf.conf
-systemctl daemon-reload
-systemctl enable --now umbriel-native-session.service
-```
-
-`install-native-session.sh` 在 drop-in 不存在时会安装 `60-arch-umbriel.conf`，使原生服务与 `desktop-session.service` 互斥。启动后检查：
-
-```bash
-systemctl status umbriel-native-session.service
 runuser -u colle -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 \
   umbriel outputs --json
 runuser -u colle -- mbctl status
@@ -174,16 +129,23 @@ runuser -u colle -- mbctl status
 
 `ANLAND-1` 应启用、缩放 2.0、提交计数持续增长；Noctalia 和 kitty 应在 `mbctl status` 中出现。首次连接最多等待约 120 秒，`active` 不等于已出图，以实际画面和提交计数为准。
 
-#### 回退
+#### 重装或升级原生 stage、ICD（可选）
+
+Release 仍附带 `umbriel-native-stage-*.tar.gz`、`umbriel-linear-icd.tar.gz` 及 `install-umbriel-native-release.sh`，用于手动升级/修复现有 profile。把这些文件（及 `.sha256`）复制到容器 `/root/`，在容器内以 root 执行（不会自动切换当前桌面）：
 
 ```bash
-systemctl disable --now umbriel-native-session.service
-rm -f /etc/systemd/system/umbriel-native-session.service.d/90-umbriel-dmabuf.conf
-systemctl daemon-reload
-systemctl enable --now desktop-session.service
+cd /root
+bash install-umbriel-native-release.sh \
+  umbriel-native-stage-<run_id>.tar.gz \
+  umbriel-linear-icd.tar.gz \
+  zc3-new
 ```
 
-旧 P1 配置、旧 stage 目录和用户偏好保留。切换前先保存工作并退出应用。
+生成新 profile 后，如需切换，先备份旧 `90-umbriel-dmabuf.conf`，再将新 profile 的 drop-in 复制到 `/etc/systemd/system/umbriel-native-session.service.d/`，执行 `systemctl daemon-reload && systemctl restart umbriel-native-session.service`。旧 profile 目录保留作回退。
+
+#### 回退说明
+
+纯原生 rootfs 不包含 P1 的 niri-anland 会话；旧 P1 嵌套镜像仅由独立手动工作流 `build-umbriel-rootfs.yml` 构建，不随三系统 Release 发布。升级后如需回退，保留旧的 `/opt/umbriel-native/profiles/`、旧 stage 归档和 systemd drop-in，停止当前原生服务后恢复旧 profile 并重新启动；具体命令见 `umbriel-native-session.service` 日志与 `/opt/umbriel-native` 备份。切换前保存工作并退出应用。
 
 ### 3.3 Fedora 45 + KDE
 

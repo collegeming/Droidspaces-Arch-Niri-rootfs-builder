@@ -373,7 +373,7 @@ if [[ "$desktop" == niri ]]; then
     configure_niri_tray_autostart "$username"
     configure_niri_output_config_all "$username"
 fi
-if [[ "$desktop" == umbriel ]]; then
+if [[ "$desktop" == umbriel && "${UMBRIEL_NATIVE:-false}" != true ]]; then
     configure_umbriel_outer_config "$username"
 fi
 

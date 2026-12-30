@@ -2,14 +2,14 @@
 
 本文说明 builder 中 Umbriel 路径的结构、原生零拷贝实现与验收边界。部署命令见 [`xring-o3-deploy.md`](xring-o3-deploy.md)。
 
-## 两个会话层次
+## 纯原生主路径与 P1 回退
 
 | 层 | 启动方式 | 用途 | 渲染路径 |
 | --- | --- | --- | --- |
-| **P1 嵌套** | `desktop-session.service` → 外层 `niri-anland` + 内层 `umbriel 1.1.0` | rootfs 默认、首次可用、回退 | 内层软件呈现（llvmpipe）workaround |
-| **原生 `zc3`** | `umbriel-native-session.service` → `ANLAND-1` 直接输出 | 真机验收的零拷贝桌面 | 合成器与客户端经 MaliBridge + DMA-BUF |
+| **原生 `zc3`** | `umbriel-native-session.service` → `ANLAND-1` 直接输出 | **三系统 Release 默认**；不安装 niri-anland/niri | 合成器与客户端经 MaliBridge + DMA-BUF |
+| **P1 嵌套（旧回退）** | `desktop-session.service` → 外层 `niri-anland` + 内层 `umbriel 1.1.0` | 仅保留在独立手动工作流 `build-umbriel-rootfs.yml` | 内层软件呈现（llvmpipe）workaround |
 
-rootfs 默认是 P1；原生 `zc3` 由 Release 附带的 stage/ICD 安装器部署，安装器不自动切换运行中的会话。两套服务通过 `60-arch-umbriel.conf` 互斥，P1 与原生模板共用 `umbriel-keybinds.toml` 和偏好 include 层。
+三系统工作流先把原生 stage/ICD 构建出来，再嵌入 Arch+Umbriel rootfs，生成 `zc3` profile 并默认启用 `umbriel-native-session.service`；同时移除 P1 的 `desktop-session.service` 自启和 niri 相关文件。Release 仍附带 stage/ICD 与独立安装脚本，用于升级或修复已有 profile。P1 嵌套 rootfs 不再进入三系统 Release，只在独立手动工作流中用于回退/调试。
 
 ## 原生实现组成
 
