@@ -1866,12 +1866,25 @@ step_noctalia() {
         install_asset "$USER_HOME/.config/nyxuri/templates/$noct_template" \
             "nyxuri/templates/$noct_template" 0644 || return 1
     done
-    # 安装资产目录中的全部壁纸（默认包含人工筛选后的本地壁纸包）。
-    for noct_wallpaper in "$ASSETS_DIR"/wallpapers/*; do
-        [ -f "$noct_wallpaper" ] || continue
-        install_asset "$USER_HOME/图片/Wallpapers/${noct_wallpaper##*/}" \
-            "wallpapers/${noct_wallpaper##*/}" 0644 || return 1
-    done
+    # 壁纸从独立仓库 collegeming/wallpapers 拉取，builder 不再保存第二份。
+    # 先落到 rootfs 的共享目录（可被运行时刷新脚本复用），再按 install_content
+    # 备份/去重写入用户目录。WALLPAPERS_REF 可用于固定 tag/commit。
+    if [ "$DRY_RUN" = true ]; then
+        log "dry-run: would fetch wallpapers from ${WALLPAPERS_REPO:-collegeming/wallpapers}@${WALLPAPERS_REF:-main}"
+    else
+        noct_wallpaper_dir="$ROOT/usr/local/share/droidspaces/wallpapers"
+        if ! TARGET="$noct_wallpaper_dir" \
+            WALLPAPERS_REPO="${WALLPAPERS_REPO:-collegeming/wallpapers}" \
+            WALLPAPERS_REF="${WALLPAPERS_REF:-main}" \
+            /bin/bash "$SCRIPT_DIR/install-wallpapers.sh" --stage "$noct_wallpaper_dir"; then
+            fail_step "无法从壁纸仓库获取壁纸"
+            return 1
+        fi
+        for noct_wallpaper in "$noct_wallpaper_dir"/*; do
+            [ -f "$noct_wallpaper" ] || continue
+            install_content "$USER_HOME/图片/Wallpapers/${noct_wallpaper##*/}" 0644 < "$noct_wallpaper" || return 1
+        done
+    fi
 
     # Mali GPU 监控插件（源码在 xring 仓库 src/noctalia-mali-gpu，构建时由
     # xring kit 安装到 /usr/local/share/droidspaces/noctalia-plugins）。插件

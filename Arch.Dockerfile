@@ -30,6 +30,8 @@ ARG XRING_O3_KIT_REF=c3a4ea4a9ed08df98b6804c81e0e08a79282b92d
 ARG APPLY_PREFERENCES=true
 ARG PREFERENCES_PROFILE=arch-niri-noctalia
 ARG PREFERENCES_STRICT=false
+ARG WALLPAPERS_REPO=collegeming/wallpapers
+ARG WALLPAPERS_REF=main
 # niri 默认配置中的 anland-0 输出块：缩放与模式由构建参数决定（mode=native 表示不写 mode）。
 ARG OUTPUT_SCALE=2
 ARG OUTPUT_MODE=native
@@ -546,6 +548,8 @@ COPY scripts/preferences/ /usr/local/lib/droidspaces/preferences/
 RUN APPLY_PREFERENCES="${APPLY_PREFERENCES}" \
     PREFERENCES_PROFILE="${PREFERENCES_PROFILE}" \
     PREFERENCES_STRICT="${PREFERENCES_STRICT}" \
+    WALLPAPERS_REPO="${WALLPAPERS_REPO}" \
+    WALLPAPERS_REF="${WALLPAPERS_REF}" \
     sh /usr/local/lib/droidspaces/preferences/apply-preferences.sh
 
 # 通用应用启动层：Noctalia 启动边界统一走 zc-launch；desktop 条目归一化作为
@@ -564,12 +568,12 @@ RUN USERNAME="${USERNAME}" bash /tmp/install-generic-launch.sh
 # 注册；预生成一套可直接合并的 Noctalia 配置片段。
 COPY scripts/nyxuri-templates/ /tmp/nyxuri-templates/
 COPY scripts/noctalia-theme-dynamic.toml /tmp/noctalia-theme-dynamic.toml
-COPY scripts/install-static-wallpapers.sh /tmp/install-static-wallpapers.sh
+COPY scripts/preferences/install-wallpapers.sh /tmp/install-wallpapers.sh
 COPY scripts/niri-add-colors-include.sh /tmp/niri-add-colors-include.sh
 COPY scripts/install-material-you-theme.sh /tmp/install-material-you-theme.sh
 RUN USERNAME="${USERNAME}" bash /tmp/install-material-you-theme.sh && \
     rm -rf /tmp/nyxuri-templates /tmp/noctalia-theme-dynamic.toml \
-           /tmp/install-static-wallpapers.sh /tmp/niri-add-colors-include.sh \
+           /tmp/install-wallpapers.sh /tmp/niri-add-colors-include.sh \
            /tmp/install-material-you-theme.sh
 
 # 纯 Umbriel 原生 Anland 镜像：把 CI 构建的 stage/ICD 嵌入 rootfs，生成独立

@@ -21,14 +21,14 @@ done
 
 install -m 0644 /tmp/noctalia-theme-dynamic.toml "$CONF_DIR/noctalia-theme-dynamic.toml"
 
-# 帮助脚本：安装壁纸、接上 niri 的 colors.kdl include、验证联动。
-install -m 0755 /tmp/install-static-wallpapers.sh "$CONF_DIR/install-static-wallpapers.sh"
+# 帮助脚本：从 collegeming/wallpapers 拉取壁纸、接上 niri 的 colors.kdl include。
+install -m 0755 /tmp/install-wallpapers.sh "$CONF_DIR/install-wallpapers.sh"
 install -m 0755 /tmp/niri-add-colors-include.sh "$CONF_DIR/niri-add-colors-include.sh"
 
 # 模板里的输出路径与用户名相关，安装时按构建用户改写。
 if [ "$USERNAME" != "colle" ]; then
     sed -i "s|/home/colle|/home/$USERNAME|g" \
-        "$CONF_DIR/noctalia-theme-dynamic.toml" "$CONF_DIR/install-static-wallpapers.sh"
+        "$CONF_DIR/noctalia-theme-dynamic.toml" "$CONF_DIR/install-wallpapers.sh"
 fi
 
 cat >"$CONF_DIR/README.txt" <<'EOF'
@@ -39,8 +39,8 @@ Material You 动态取色（Nyxuri 模板移植）
    把其中的 /home/colle 换成实际用户名（镜像已按构建用户预改写）。
 3. niri：在 ~/.config/niri/config.kdl 末尾加
    include optional=true "colors.kdl"
-4. 壁纸：bash install-static-wallpapers.sh 把 ech678/wallpaper-collection
-   的静态壁纸装到 ~/图片/Wallpapers（不含 video/）。
+4. 壁纸：TARGET="$HOME/图片/Wallpapers" bash install-wallpapers.sh
+   从 collegeming/wallpapers 拉取策展壁纸（WALLPAPERS_REF 可固定 tag/commit）。
 5. 切换：noctalia msg wallpaper-set <图片路径>
 EOF
 
