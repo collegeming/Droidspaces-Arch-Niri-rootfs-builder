@@ -30,7 +30,8 @@ def verify(stream, user, autostart, preferences):
     executables = {'usr/bin/umbriel', 'usr/bin/niri-anland',
                    'usr/bin/kitty', 'usr/bin/nemo', 'usr/bin/noctalia', 'usr/bin/wayland-info',
                    'usr/local/bin/start-desktop-session', 'usr/local/bin/umbriel-nested',
-                   'usr/local/bin/umbriel-nested-shell', 'usr/local/bin/umbriel-p0-session'}
+                   'usr/local/bin/umbriel-nested-shell', 'usr/local/bin/umbriel-p0-session',
+                   'usr/lib/mark-shot/mark-shot'}
     required = texts | executables | {'usr/local/libexec/umbriel-p0/libumbriel-card0-render-node.so'}
     if autostart:
         required.add(system + service)
@@ -70,6 +71,10 @@ def verify(stream, user, autostart, preferences):
         source = Path(__file__).parent / 'umbriel' / Path(name).name
         require(configs[name] == tomllib.loads(source.read_text(encoding='utf-8')), f'stale {name}')
     require('/' + keys in configs[p1]['include']['files'], 'missing required keybind include')
+    kb = configs[keys]['keybinds']
+    require(kb.get('F1', {}).get('action') == 'spawn /usr/bin/mark-shot', 'missing F1 mark-shot capture')
+    require(kb.get('F3', {}).get('action') == 'spawn /usr/bin/mark-shot --pin-clipboard',
+            'missing F3 mark-shot pin')
     require(configs[p1]['output']['WL-1']['scale'] == 2, 'unexpected inner scale')
     for name in outer:
         text = data[name]

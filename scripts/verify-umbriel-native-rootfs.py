@@ -19,6 +19,7 @@ def verify(archive_path, user, preferences):
     required = {
         'container.config', 'etc/droidspaces-desktop.conf',
         'usr/bin/umbriel', 'usr/bin/Xwayland', 'usr/bin/kitty', 'usr/bin/noctalia',
+        'usr/lib/mark-shot/mark-shot',
         'usr/local/libexec/umbriel-p0/libumbriel-card0-render-node.so',
         share + 'umbriel-keybinds.toml',
         profile + 'bin/umbriel', profile + 'lib/libwlroots-0.20.so',
@@ -81,7 +82,11 @@ def verify(archive_path, user, preferences):
             data[system + 'umbriel-native-session.service.d/90-umbriel-dmabuf.conf'],
             'zc3 drop-in does not start the profile')
     configs = {n: tomllib.loads(s) for n, s in data.items() if n.endswith('.toml')}
-    tomllib.loads(data[share + 'umbriel-keybinds.toml'])
+    keybinds = tomllib.loads(data[share + 'umbriel-keybinds.toml'])['keybinds']
+    require(keybinds.get('F1', {}).get('action') == 'spawn /usr/bin/mark-shot',
+            'missing F1 mark-shot capture')
+    require(keybinds.get('F3', {}).get('action') == 'spawn /usr/bin/mark-shot --pin-clipboard',
+            'missing F3 mark-shot pin')
     desktop = configs[profile + 'desktop.toml']
     require(desktop['output']['ANLAND-1']['scale'] == 2.0, 'native output scale is not 2.0')
     require('/usr/local/share/droidspaces/umbriel-preferences.toml' in

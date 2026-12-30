@@ -59,6 +59,7 @@ Umbriel 1.1.0 的 include 语义（`docs_user_configuration.md`）：include 先
 
 - Noctalia `settings.toml`：顶栏 `network_tx`/`network_rx`；`source=wallpaper`、`wallpaper_scheme=m3-content`、`sync_color_scheme=true`；默认壁纸与 `anland-0`、`WL-1`、`ANLAND-1` 输出壁纸；三个输出的锁屏登录框控件。深/浅色由 hook 按壁纸平均亮度设置 `theme-mode-set dark/light`；Noctalia 内置 `mode="auto"` 只按日出日落，不读取壁纸明暗。六个外壳面板（`launcher`、`clipboard`、`control_center`、`wallpaper`、`session`、`polkit`）的 `*_placement` 均为 `attached`，`floating_offset=0`、`transparency_mode="glass"`；Mali GPU 内存管理插件 `budget_placement="attached"`。这组值同时写入 `config.toml` 的 `[shell.panel]` 与 `settings.toml` 的 `[shell.panel]`、`[plugin_settings."collegeming/mali-gpu"]`，Niri 与 Umbriel 共用；`settings_window_translucent=false`。
 - Noctalia 官方 Umbriel Companion 插件：`noctalia/umbriel-companion` v1.4.1（MIT，plugin API 54），完整目录固化在 `assets/noctalia/plugins/umbriel-companion/`，构建时离线安装到 `~/.local/share/noctalia/plugins/umbriel-companion/`；`settings.toml` 启用插件，`bar.default.end` 在 `wallpaper` 后加入 `bar`，`[widget.bar]` 指定 `type="noctalia/umbriel-companion:bar"`。顶栏显示当前工作区布局或子映射，点击打开吸附面板，滚轮切换布局；非 Umbriel 会话自动隐藏。上游：<https://github.com/noctalia-dev/official-plugins/tree/main/umbriel-companion>。
+- F1 区域截图 / F3 剪贴板贴图：`configure-mark-shot.sh` 对 Arch-Niri 与 Arch-Umbriel 均安装 `mark-shot-bin`；`umbriel-keybinds.toml` 绑定 `F1 -> spawn /usr/bin/mark-shot`、`F3 -> spawn /usr/bin/mark-shot --pin-clipboard`。Anland 沉浸时由 Gold 的 Anland 方案把键盘顶排映射为 F1–F12 送入容器；Fn 层系统键必须走 `android_mapping` 的 `Xiaomi Keyboard SysKeys` 节点回 Android，不能改成普通 `mapping`。
 - `noctalia/theme-dynamic.toml`：启用 Nyxuri 模板；`nyxuri/templates/` 提供 GTK3、GTK4、niri 焦点环和 palette 四个模板。
 - 本地壁纸包：`assets/wallpapers/` 包含 38 张筛选后的壁纸，与独立壁纸仓库 [collegeming/wallpapers](https://github.com/collegeming/wallpapers)（按风格/内容分类）同步；构建时全部安装到 `~/图片/Wallpapers/`；默认壁纸为 `fuji_evening.webp`（3840×2160，502,324 字节，SHA-256 `4a96d02b0e80284894bf17510c55b1454130242cedc389fc3e486042331035bf`）。长边超过 3840 的壁纸统一缩到 3840，避免 Noctalia 在 MaliBridge/Zink 下申请纹理显存失败而显示黑屏。2026-12-31 按反馈移除 10 张（`japan_alley_night`、`blue_meadow`、`temple_dusk`、`mountain_valley_mist`、`fern_boardwalk`、`fantasy_town`、`twilight_cliff`、`underglow_valley`、`neon_monochrome_city`、`platform_rain`）；`tiderift_shore`、`glow_forest`、`mountains`、`river` 保留。
 - kitty：`themes/noctalia.conf` 由 Noctalia 动态渲染，`kitty.conf` 末尾 include；Frappé 仅保留作回退。
@@ -70,7 +71,7 @@ Umbriel 1.1.0 的 include 语义（`docs_user_configuration.md`）：include 先
 
 | 原 niri 偏好 | 现状与原因 |
 | --- | --- |
-| `niri_inject_binds` 的额外快捷键与 niri 内置键位（原 138 条） | **未迁移**。Umbriel `keybinds` 是另一套 action 模型，且定义 `[keybinds]` 会整体替换内置键位表；不把 KDL 行自动翻译，继续使用 Umbriel 内置键位。需要时人工按 Umbriel action 逐条重写。 |
+| `niri_inject_binds` 的额外快捷键与 niri 内置键位（原 138 条） | **仅迁移了关键项**。F1/F3 的 mark-shot 截图/贴图已按 Umbriel action 重写并加入共享键位；其余 niri 键位仍是另一套 action 模型，不自动翻译，继续使用 Umbriel 内置键位。 |
 | 输出 `scale 2`（`OUTPUT_SCALE=2`） | P1 嵌套场景：`umbriel-p1.toml` 写入 `[output."WL-1"] scale = 2.0`，外层 niri `anland-0` 由 `configure_umbriel_outer_config` 固定为 `scale 1`，使 WL-1 以 1704x1136 逻辑尺寸 2x 渲染。原生 `zc3` 由 `prepare-dmabuf-profile.sh` 生成 `desktop.toml`，`[output."ANLAND-1"] scale = 2.0`，已在设备上通过 31 分 52 秒运行和两次重连验证；受管 TOML 片段不写输出规则。 |
 | `background-color "transparent"` | 未映射；Umbriel 无对应键。 |
 | `window-rule draw-border-with-background false` | 未映射；Umbriel 无对应键。 |
