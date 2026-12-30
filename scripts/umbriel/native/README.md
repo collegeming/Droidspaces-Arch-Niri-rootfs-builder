@@ -2,8 +2,6 @@
 
 本目录提供原生 Anland 后端（`zc3`）的部署脚本、systemd 单元与配置模板。原生服务 `umbriel-native-session.service` 与默认 `desktop-session.service`（P1 嵌套）互斥；安装器不覆盖 `/usr/bin/umbriel`、系统库或默认桌面服务，也不自动切换运行中的会话。
 
-> 由 `build-xring-o3-release.yml` 构建的 Arch + Umbriel rootfs 会在镜像构建阶段自动完成 stage/session 安装、生成 `zc3` profile、安装 `90-umbriel-dmabuf.conf` drop-in 并默认启用原生服务；本页的手动步骤只用于升级/重装已有容器。
-
 ## 文件
 
 | 文件 | 作用 |
