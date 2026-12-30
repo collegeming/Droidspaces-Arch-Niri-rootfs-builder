@@ -145,6 +145,7 @@ initial_window_width 140c
 initial_window_height 38c
 EOF
 install_asset kitty/themes/frappe.conf "$home_rel/.config/kitty/themes/frappe.conf"
+install_asset kitty/themes/noctalia.conf "$home_rel/.config/kitty/themes/noctalia.conf"
 install_asset foot/foot.ini "$home_rel/.config/foot/foot.ini"
 install_asset xdg-terminal-exec/terminal-exec "$home_rel/.config/xdg-terminal-exec/xdg-terminals.list"
 
