@@ -57,7 +57,7 @@ Umbriel 1.1.0 的 include 语义（`docs_user_configuration.md`）：include 先
 
 以下项目已从设备 `Arch-Niri` 容器同步到 `Arch-Umbriel`，并固化进 builder 资产：
 
-- Noctalia `settings.toml`：顶栏 `network_tx`/`network_rx`；`source=wallpaper`、`wallpaper_scheme=m3-content`、`sync_color_scheme=true`；默认壁纸与 `anland-0`、`WL-1`、`ANLAND-1` 输出壁纸；三个输出的锁屏登录框控件。深/浅色由 hook 按壁纸平均亮度设置 `theme-mode-set dark/light`；Noctalia 内置 `mode="auto"` 只按日出日落，不读取壁纸明暗。
+- Noctalia `settings.toml`：顶栏 `network_tx`/`network_rx`；`source=wallpaper`、`wallpaper_scheme=m3-content`、`sync_color_scheme=true`；默认壁纸与 `anland-0`、`WL-1`、`ANLAND-1` 输出壁纸；三个输出的锁屏登录框控件。深/浅色由 hook 按壁纸平均亮度设置 `theme-mode-set dark/light`；Noctalia 内置 `mode="auto"` 只按日出日落，不读取壁纸明暗。`config.toml` 的 `[shell.panel]` 与参考设备一致：`transparency_mode="glass"`、`control_center_placement="floating"`、`control_center_position="auto"`、`wallpaper_placement="floating"`、`wallpaper_position="auto"`，`settings_window_translucent=false`。
 - `noctalia/theme-dynamic.toml`：启用 Nyxuri 模板；`nyxuri/templates/` 提供 GTK3、GTK4、niri 焦点环和 palette 四个模板。
 - 本地壁纸包：`assets/wallpapers/` 包含 61 张筛选后的壁纸（从设备旧容器同步的 73 张中移除 12 张含明显人物的图片），构建时全部安装到 `~/图片/Wallpapers/`；默认壁纸为 `blue_night_fishbowl.webp`（2,056,128 字节，SHA-256 `0c8c111253bbc75d017dd962fe49750b96609be4746b0c6b02384782538c0168`）。
 - kitty：`themes/noctalia.conf` 由 Noctalia 动态渲染，`kitty.conf` 末尾 include；Frappé 仅保留作回退。

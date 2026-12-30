@@ -1,9 +1,20 @@
 [shell]
 # Noctalia 外壳用无衬线 CJK，终端/编辑器用 Maple。
 font_family = "Noto Sans CJK SC"
+# 设置窗口保持不透明（与远端参考设备一致）。
+settings_window_translucent = false
 # 所有从 Noctalia 启动的应用先经过 zc-launch：Chromium/Electron、WebKit、
 # Gecko 自动套 zc-run；路径含空格的 Chromium 自动补 no-sandbox/no-zygote。
 launch_apps_custom_command = "/usr/local/bin/zc-launch $CMD"
+
+# 与远端参考设备一致的浮动玻璃面板：控制中心/壁纸选择器 floating + auto，
+# 设置窗口保持实底；这样不会继承胶囊顶栏 0.0 的背景透明度。
+[shell.panel]
+control_center_placement = "floating"
+control_center_position = "auto"
+transparency_mode = "glass"
+wallpaper_placement = "floating"
+wallpaper_position = "auto"
 
 [bar.default]
 # 对应 Nyxuri §5，P1 试验项：胶囊顶栏。顶栏本体完全透明，只画胶囊。
