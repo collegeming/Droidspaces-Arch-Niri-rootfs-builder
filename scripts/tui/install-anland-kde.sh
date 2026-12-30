@@ -6,7 +6,7 @@ set -euo pipefail
 readonly DEFAULT_REPOSITORY="Goldzxcbug/droidspaces-package"
 readonly RELEASE_REPOSITORY="${ANLAND_KDE_RELEASE_REPOSITORY:-$DEFAULT_REPOSITORY}"
 RELEASE_TAG="${ANLAND_KDE_RELEASE_TAG:-}"
-readonly ROLLING_RELEASE_TAG="anland-kde-packages"
+readonly ROLLING_RELEASE_TAG="anland-kde-packages-20261230"
 readonly MANIFEST_NAME="anland-kde-manifest"
 readonly MAX_ARCHIVE_BYTES=$((512 * 1024 * 1024))
 readonly MAX_EXTRACTED_BYTES=$((2 * 1024 * 1024 * 1024))
@@ -494,7 +494,7 @@ detect_target() {
                 fedora:45*)
                     # 本仓库 workflow `build-anland-kde-packages.yml` 在
                     # fedora:45 上从 Fedora SRPM 构建，发布到同 tag 的
-                    # anland-kde-packages Release（默认仓库可用构建参数覆盖）。
+                    # anland-kde-packages-20261230 Release（默认仓库可用构建参数覆盖）。
                     TARGET="Fedora 45"
                     PACKAGE_TYPE="rpm"
                     ARCHIVE_PREFIX="anland-kde-fedora45-kwin-"

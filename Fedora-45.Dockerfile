@@ -23,7 +23,7 @@ ARG ANLAND_RELEASE_REPOSITORY=Goldzxcbug/droidspaces-package
 # Fedora 45 的 patched KWin 由本仓库 build-anland-kde-packages.yml 发布；
 # 同 tag 的资产会被新构建覆盖，内容和 sha256 以发布页为准。
 ARG ANLAND_KDE_RELEASE_REPOSITORY=collegeming/Droidspaces-Arch-Noctalia-rootfs-builder
-ARG ANLAND_KDE_RELEASE_TAG=anland-kde-packages
+ARG ANLAND_KDE_RELEASE_TAG=anland-kde-packages-20261230
 ARG ANLAND_PACKAGE_REVISION=unknown
 # Mark Shot 0.2.0-preview.7 的 Fedora aarch64 RPM（GitHub Release）。
 # 主程序与录屏/GIF 媒体库都要求 GLIBC_2.44，Fedora 45 满足；Arch 侧使用

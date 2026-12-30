@@ -1,7 +1,7 @@
 name: 构建 Anland KDE 补丁包（Fedora 45）
 
 # 在 fedora:45 容器里从 Fedora 的 KWin SRPM 构建带 Anland backend 的 KWin RPM，
-# 发布为固定 Release `anland-kde-packages`。Fedora-45.Dockerfile 通过
+# 发布为版本化 Release `anland-kde-packages-20261230`。Fedora-45.Dockerfile 通过
 # install-anland-kde.sh 从这个 Release 安装，不需要在镜像构建时编译 KWin。
 #
 # 上游 producer 脚本按 KWin 版本自动选择 ANLAND_KWIN_6x 编译分支；Fedora 45
@@ -16,7 +16,7 @@ on:
         type: string
         default: legacy
       publish:
-        description: '发布到 Release anland-kde-packages'
+        description: '发布到 Release anland-kde-packages-20261230'
         required: true
         type: boolean
         default: true
@@ -26,7 +26,7 @@ permissions:
 
 env:
   ANLAND_REPO: https://github.com/SuperTurtleDev/anland.git
-  RELEASE_TAG: anland-kde-packages
+  RELEASE_TAG: anland-kde-packages-20261230
   ARCHIVE_TARGET: fedora45
   ASSET_PREFIX: anland-kde-fedora45-kwin-
   FEDORA_IMAGE: fedora:45

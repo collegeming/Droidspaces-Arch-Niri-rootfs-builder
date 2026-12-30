@@ -42,7 +42,7 @@ gh workflow run build-xring-o3-release.yml \
 - `build-rootfs-releases.yml`：`desktop` 选择 `Niri` / `Umbriel` / `KDE`，并填写 `device_profile=xring-o3` 与 Mali 栈 URL/SHA；Arch+niri、Arch+umbriel、Fedora-45+kde 三种组合受支持。
 - `build-umbriel-rootfs.yml`：只构建 Arch + Umbriel 的 P1 嵌套 rootfs。
 - `umbriel-native-anland-build.yml`：只构建 Umbriel 原生 Anland 桌面 stage 与 MaliBridge 客户端 ICD。
-- `build-anland-kde-packages.yml`：构建并发布 Fedora 45 的 Anland patched KWin RPM（`anland-kde-packages`）。
+- `build-anland-kde-packages.yml`：构建并发布 Fedora 45 的 Anland patched KWin RPM（当前标签 `anland-kde-packages-20261230`）。
 
 ## 产物验收
 

@@ -97,7 +97,7 @@
 - `build-rootfs-releases.yml` / `build-rootfs-releases-en.yml`：通用单系统构建，`desktop` 选择中已包含 `Umbriel`；`device_profile=xring-o3` 时只接受 Arch+niri、Arch+umbriel、Fedora-45+kde。
 - `build-umbriel-rootfs.yml`：只构建 P1 嵌套 Umbriel rootfs，不包含原生 stage；用于单独验证 P1。
 - `umbriel-native-anland-build.yml`：构建原生 Anland 后端桌面 stage 与零拷贝客户端 ICD；可手动运行，也被三系统工作流调用。
-- `build-anland-kde-packages.yml`：从 Fedora 45 KWin SRPM 构建 Anland patched KWin RPM，发布到固定滚动 Release `anland-kde-packages`；Fedora rootfs 构建会读取该 Release。
+- `build-anland-kde-packages.yml`：从 Fedora 45 KWin SRPM 构建 Anland patched KWin RPM，发布到版本化 Release `anland-kde-packages-20261230`；Fedora rootfs 构建会读取该 Release。
 
 固定上游版本：wlroots `0.20.3`（`4748d7d6…`）、Umbriel `v1.1.0`（`612abd99…`）、Anland `5.24`（`715e8e08…`）、xring kit `c3a4ea4a…`。rootfs 构建使用滚动软件源，同一提交重建不保证逐字节相同；发布包以各自 SHA-256 为准。
 
@@ -114,7 +114,7 @@
 
 - niri 继续使用 xring 的 `anland-niri-packages`、`session-gpu-env.sh`、`zc-run` 和 Noctalia GPU 插件；builder 负责 rootfs 安装、偏好、桌面条目包装和验收。
 - Fedora 45 使用发行版 Mesa + zink + MaliBridge format ICD，不加载 kopper Mesa；`scripts/kde-session-env.sh` 设置 `KWIN_RENDER_NODES=/dev/dri/card0`，`scripts/desktops/kde.sh` 安装 Plasma 6.8 组件，`scripts/configure-fedora-kde.sh` 固化终端、输入法、浏览器和偏好。
-- Fedora KDE 的 KWin 来自 `anland-kde-packages` Release；`.github/kde/kwin-fedora45.patch` 是上游 Anland KWin 补丁针对 Fedora 45 的适配版本。升级 KWin 前需重新构建该 Release 和 rootfs。
+- Fedora KDE 的 KWin 来自 `anland-kde-packages-20261230` Release；`.github/kde/kwin-fedora45.patch` 是上游 Anland KWin 补丁针对 Fedora 45 的适配版本。升级 KWin 时使用新的版本化标签重新构建 Release 和 rootfs。
 
 ### 3.3 仓库结构
 

@@ -188,7 +188,7 @@ systemctl enable --now desktop-session.service
 ### 3.3 Fedora 45 + KDE
 
 1. 创建 `Fedora-KDE` 容器，导入 `Fedora-KDE-Droidspaces-rootfs-*.tar.xz`，写入第 1.3 节配置。
-2. 构建 rootfs 前确认 `anland-kde-packages` Release 存在 `fedora45` 资产；rootfs 内已安装 patched KWin。
+2. 构建 rootfs 前确认 `anland-kde-packages-20261230` Release 存在 `fedora45` 资产；rootfs 内已安装 patched KWin。
 3. 启动容器并打开 Anland consumer 窗口。`desktop-session.service` 启动 `startplasma-wayland`，KWin 通过 `kde-session-env.sh` 使用 `/dev/dri/card0`、发行版 Mesa + zink + MaliBridge format ICD。
 4. 检查：
    ```sh
@@ -196,7 +196,7 @@ systemctl enable --now desktop-session.service
    adb shell su -c '/data/local/Droidspaces/bin/droidspaces -n Fedora-KDE run -- rpm -q kwin'
    adb shell su -c '/data/local/Droidspaces/bin/droidspaces -n Fedora-KDE run -- journalctl -b -u desktop-session | grep -i "anland\\|egl\\|gl"'
    ```
-   `rpm -q kwin` 应带 `.anland` 发行号；不要在容器内升级 `kwin*`，否则会覆盖 Anland 后端。需要升级 KWin 时先重建 `anland-kde-packages` Release 和 rootfs。
+   `rpm -q kwin` 应带 `.anland` 发行号；不要在容器内升级 `kwin*`，否则会覆盖 Anland 后端。需要升级 KWin 时使用新的版本化标签重建 Release 和 rootfs。
 
 ## 4. 通用验收与排查
 

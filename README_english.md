@@ -30,7 +30,7 @@ See [`docs/xring-o3-deploy.md`](docs/xring-o3-deploy.md) for the full per-system
 - `build-rootfs-releases.yml` / `-en.yml` — generic single-system builds; `desktop` now includes `Umbriel`. With `device_profile=xring-o3`, only Arch+niri, Arch+umbriel and Fedora-45+kde are accepted.
 - `build-umbriel-rootfs.yml` — P1 nested Arch+Umbriel rootfs only.
 - `umbriel-native-anland-build.yml` — builds the native Anland wlroots/Umbriel stage and the MaliBridge zero-copy client ICD; also called by the three-system workflow.
-- `build-anland-kde-packages.yml` — builds Anland-patched KWin RPMs for Fedora 45 into the rolling `anland-kde-packages` Release.
+- `build-anland-kde-packages.yml` — builds Anland-patched KWin RPMs for Fedora 45 into the versioned `anland-kde-packages-20261230` Release.
 
 Pinned upstreams: wlroots `0.20.3`, Umbriel `v1.1.0`, Anland `5.24`, xring kit `c3a4ea4a…`.
 
