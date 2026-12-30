@@ -32,6 +32,12 @@
 
 Anland 源码（Android APK、daemon、`libdisplay_producer.so`）保持上游 5.24，不应用任何 patch；新增的是 wlroots 侧后端和 Umbriel/MaliBridge 补丁。
 
+### MaliBridge 上游状态与基线升级
+
+- builder 当前固定 `ASEbrahim/MaliBridge` 基线 `47ec18e`，并在其上应用 `0001-format-capacity`、`0002-mappable-shared-linear-images`、`0003-listen-at-registry-bind` 三个补丁。
+- 已按上游最新 `main`（`faae0c1`）拆分提交两个独立 PR：`#134`（format/modifier 容量）与 `#135`（共享 LINEAR 图像的可映射内存回退）。`0003` 的监听器竞态已由上游在 `registry_global` 中直接修复，不再提交 PR。
+- 升级建议：等 `#134/#135` 合并或确认后，把 builder 的基线升到当时的上游 main，删除已合并的补丁并移除 `0003`；重建 ICD/stage，跑 `test-install.sh`、零拷贝客户端与真机 `zc3` 验收后再替换设备上的旧 ICD。当前已验证的旧基线 ICD 保留作回退，不在未验证时直接更换设备。
+
 ## 构建与发布
 
 - `umbriel-native-anland-build.yml` 在 `ubuntu-24.04-arm` + Arch 容器中构建：

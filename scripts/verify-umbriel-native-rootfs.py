@@ -51,7 +51,7 @@ def verify(archive_path, user, preferences):
                   f'home/{user}/.config/umbriel/preferences.toml'}
     seen, data, links = set(), {}, {}
     with tarfile.open(archive_path, mode='r:xz') as archive:
-        first = next(archive)
+        first = archive.next()
         require(first.name.removeprefix('./') == 'container.config',
                 'container.config must come first')
         for item in archive:
