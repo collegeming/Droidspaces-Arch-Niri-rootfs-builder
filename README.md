@@ -72,7 +72,7 @@
 ### Arch + Umbriel 的纯原生实现
 
 - `patches/umbriel-native/` 提供 wlroots 0.20.3 的 Anland 输出后端、Umbriel 补丁和 MaliBridge 零拷贝补丁；`umbriel-native-anland-build.yml` 在 ARM64 CI 中构建 `umbriel-native-stage-*.tar.gz` 与 `umbriel-linear-icd.tar.gz`。
-- 三系统工作流先构建原生 stage/ICD，再把它们嵌入 Arch+Umbriel rootfs，生成独立 `zc3` profile，禁用并移除 P1 的 `desktop-session.service`，默认启用 `umbriel-native-session.service`。**镜像中不安装 niri-anland/niri**，显示链为 Umbriel Anland 后端直达 `ANLAND-1`。
+- 三系统工作流先构建原生 stage/ICD，再把它们嵌入 Arch+Umbriel rootfs，生成独立 `zc3` profile，把 `90-umbriel-dmabuf.conf` 安装到 `umbriel-native-session.service.d`，禁用并移除 P1 的 `desktop-session.service`，默认启用 `umbriel-native-session.service`。**镜像中不安装 niri-anland/niri**，显示链为 Umbriel Anland 后端直达 `ANLAND-1`。
 - Release 仍附带 stage、ICD 和 `install-umbriel-native-release.sh`，用于手动升级、修复或给已有 rootfs 加装独立 profile；安装器不会自动切换运行中的会话。
 - 旧的 P1 嵌套 rootfs（外层 niri-anland + 内层软件渲染 Umbriel）只保留在独立手动工作流 `build-umbriel-rootfs.yml` 作为回退/调试，不再进入三系统 Release。
 
@@ -168,6 +168,7 @@ tiled_edge_resize = true
 以下改动已在设备 `Arch-Niri` 容器中调整、同步到 `Arch-Umbriel`，并已固化进 builder 资产：
 
 - **Noctalia 动态取色**：`assets/noctalia/settings.toml` 合并了顶栏 `network_tx`/`network_rx`、`theme.mode=auto`、`source=wallpaper`、`m3-content`、`sync_color_scheme=true`、默认/各输出壁纸和 `anland-0`/`WL-1`/`ANLAND-1` 锁屏控件；`assets/noctalia/theme-dynamic.toml` 启用 Nyxuri 模板。
+- **Noctalia 控制中心背景**：胶囊顶栏把 `[bar.default] background_opacity` 设为 `0.0`；Noctalia 的 attached 面板默认继承宿主 bar 的透明度，会把控制中心背景也变成 0.0。`config.toml` 因此显式设置 `[shell.panel] transparency_mode="solid"`、`control_center_placement="floating"`、`control_center_position="center"`，并设置 `settings_window_translucent=false`：控制中心和设置窗使用独立实底，顶栏胶囊仍保持透明。该配置对 niri 与 Umbriel 共用。
 - **Nyxuri 模板**：`assets/nyxuri/templates/` 包含 `gtk-3.0.css`、`gtk-4.0.css`、`niri-glow-material-you.kdl`、`palette.toml`；构建时安装到 `~/.config/nyxuri/templates/`。
 - **默认壁纸**：`assets/wallpapers/blue_night_fishbowl.webp`（SHA-256 `0c8c111253bbc75d017dd962fe49750b96609be4746b0c6b02384782538c0168`）安装到 `~/图片/Wallpapers/`，Noctalia 默认指向它。
 - **kitty**：`assets/kitty/themes/noctalia.conf` 随 Noctalia 动态生成；`kitty.conf` 末尾 `include themes/noctalia.conf`，默认不再使用 Frappé 静态配色。
@@ -175,7 +176,7 @@ tiled_edge_resize = true
 - **路径替换**：资产中的 `/home/colle` 占位在安装时替换为实际用户家目录，自定义用户名也可用。
 - **位置**：不把个人城市写死进默认 `settings.toml`；仍由 `noctalia-location-sync` 按公网 IP 更新，离线时保留现有值。
 
-> 默认只打包上述一张默认壁纸。设备上个人收集的其他壁纸（原 niri 容器的 73 个文件）不进入 rootfs；需要时自行复制到 `~/图片/Wallpapers/`。
+> 默认只打包上述一张默认壁纸。设备上个人收集的其他壁纸（原 niri 容器的 73 个文件）不进入 rootfs；需要时从旧容器复制到 `~/图片/Wallpapers/`。本轮设备已把 73 张壁纸同步到新 Umbriel 容器；builder 侧仍保持“只带默认壁纸”，避免把个人收藏打进公共 rootfs。
 
 ### 4.3 其他偏好
 
