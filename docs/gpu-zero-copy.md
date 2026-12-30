@@ -164,9 +164,10 @@ tail -5 /opt/mb-sock/server.log | grep 'mem:'
 1. niri 自动 spawn `xwayland-satellite-soft` 的 GPU 路径已于 2026-11-15 r102 会话复验：satellite 启动后 Xwayland `:2`/`:3` 的 `glxinfo -B` 为 zink Vulkan Mali、`Accelerated: yes`。
 2. Arch 镜像未预装 `webkitgtk-6.0`；`zc-run` 对未知 Tauri 应用需强制 `class=webkit`。
 3. Fedora WebKit：已安装 `epiphany 51.2` 与 `webkitgtk6.0-devel` 提供的 MiniBrowser；`/etc/environment.d/99-fedora-webview.conf` 仍是 `WEBKIT_DISABLE_DMABUF_RENDERER=1`，不要改成全局 `LD_PRELOAD`。应做单应用 wrapper（libdrmfake + 设备文件 + `DISABLE_GBM=1`）。
-4. 预算拒绝路径空指针已由 null-guard 候选修复并隔离验证：`vkBindBufferMemory`/`BindBufferMemory2`/`BindImageMemory`/`BindImageMemory2` 四条路径对 null handle 返回 `VK_ERROR_OUT_OF_DEVICE_MEMORY`，旧版同场景在 `libGLES_mali.so` SIGSEGV；live 已部署 `16c464ef…`，supervisor 自动重启已实现，预算 6144/3072 MB。仍不建议在 live 跑整屏 WebKit 动画压力测试（带宽与预算）。
+4. 预算拒绝路径空指针已由 null-guard 候选修复并隔离验证：`vkBindBufferMemory`/`BindBufferMemory2`/`BindImageMemory`/`BindImageMemory2` 四条路径对 null handle 返回 `VK_ERROR_OUT_OF_DEVICE_MEMORY`，旧版同场景在 `libGLES_mali.so` SIGSEGV；live 已部署 `16c464ef…`，supervisor 自动重启已实现，预算以 host.env 为准，当前为 `4096/2048/2048/60000`（总预算/单客户端/PID/分钟）。仍不建议在 live 跑整屏 WebKit 动画压力测试（带宽与预算）。
 5. L-C（合成器→Android scanout）未做 fence/trace 取证；不要把 L-B 说成全链路零拷贝。
 6. 已发布的 r102 镜像内 `xwayland-satellite-soft` 仍是旧探测版，首次启动会黑屏；live rootfs 已打补丁（`usr/local/bin/xwayland-satellite-soft.bak-r102` 为旧版备份），重建/重装镜像时必须确认第 4.7 节修复已包含。
+7. Umbriel 原生 `zc3` 走独立的 MaliBridge/Kopper ICD 与 `desktop.toml` 环境；新 spawn 的 kitty 有 `create_immed=3` DMA-BUF 证据，但 live 中部分早期启动的进程（Noctalia/kitty）仍是旧采样，需重启原生会话后重测应用矩阵。P1 嵌套当前使用 llvmpipe/SHM，不进入三系统 Release，也不是零拷贝；A 级/L-C 仍未验收，不要把 L-B 窗口缓冲证据说成全链路零拷贝。
 
 ## 9. 音频链路与常见“没声音”排查
 

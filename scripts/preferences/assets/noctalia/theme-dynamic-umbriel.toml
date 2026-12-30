@@ -1,0 +1,36 @@
+# Umbriel 动态取色：壁纸驱动 Material You 色板（Nyxuri 模板移植）。
+# Umbriel 没有 niri，故不安装 niri 焦点环模板，也不调用 niri msg 重载。
+# 路径中的 /home/colle 由 apply-preferences.sh 在安装时替换为实际用户家目录。
+[theme]
+mode = "dark"
+source = "wallpaper"
+wallpaper_scheme = "m3-content"
+# GTK4/libadwaita 的 @media (prefers-color-scheme) 与 Noctalia 明暗保持同步。
+sync_color_scheme = true
+
+[theme.templates]
+# kitty 走 Noctalia 内置模板（渲染 themes/noctalia.conf 并追加 include、热重载）。
+builtin_ids = ["kitty"]
+community_ids = []
+
+# GTK3 Material You（直接渲染到 gtk.css；原手写 Frappé 已备份）
+[theme.templates.user.nyxuri_gtk3]
+input_path = "/home/colle/.config/nyxuri/templates/gtk-3.0.css"
+output_path = "/home/colle/.config/gtk-3.0/gtk.css"
+enabled = true
+
+# GTK4 Material You（@media 双模式，随 color-scheme 即时切换）
+[theme.templates.user.nyxuri_gtk4]
+input_path = "/home/colle/.config/nyxuri/templates/gtk-4.0.css"
+output_path = "/home/colle/.config/gtk-4.0/gtk.css"
+enabled = true
+
+# 统一色板导出，供周边脚本读取
+[theme.templates.user.nyxuri_palette]
+input_path = "/home/colle/.config/nyxuri/templates/palette.toml"
+output_path = "/home/colle/.cache/nyxuri/palette.toml"
+enabled = true
+
+[wallpaper]
+directory = "/home/colle/图片/Wallpapers"
+fill_mode = "crop"

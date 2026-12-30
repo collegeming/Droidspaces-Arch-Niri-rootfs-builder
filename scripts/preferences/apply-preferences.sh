@@ -1849,7 +1849,13 @@ step_noctalia() {
     # 资产中的 /home/colle 占位在安装时替换为实际用户家目录，支持自定义用户名。
     noct_home_expr="s|/home/colle|$USER_HOME|g"
     install_asset "$USER_HOME/.local/state/noctalia/settings.toml" noctalia/settings.toml 0644 "$noct_home_expr"
-    install_asset "$USER_HOME/.config/noctalia/theme-dynamic.toml" noctalia/theme-dynamic.toml 0644 "$noct_home_expr"
+    if desktop_is_umbriel; then
+        # Umbriel has no niri IPC: omit the niri focus-ring template and its reload hook.
+        install_asset "$USER_HOME/.config/noctalia/theme-dynamic.toml" \
+            noctalia/theme-dynamic-umbriel.toml 0644 "$noct_home_expr"
+    else
+        install_asset "$USER_HOME/.config/noctalia/theme-dynamic.toml" noctalia/theme-dynamic.toml 0644 "$noct_home_expr"
+    fi
     # 壁纸亮度驱动的深/浅色模式 hook（Noctalia 内置 auto 只跟日出日落）。
     install_asset /usr/local/bin/noctalia-wallpaper-mode \
         noctalia/noctalia-wallpaper-mode.sh 0755 || return 1

@@ -53,6 +53,28 @@ case ${UMBRIEL_NATIVE_MESA:-distro} in
 	*) echo 'UMBRIEL_NATIVE_MESA must be distro or kopper' >&2; exit 2 ;;
 esac
 
+# Native Anland Umbriel does not go through start-desktop-session.sh. Restore
+# the session services that script provides for niri/P1: portal-gtk needs the
+# compositor's Wayland name, Magpie user entries must stay on zc-run, and
+# Noctalia location sync should run in the user session.
+if [ -x /usr/local/bin/fix-magpie-user-desktop ] && [ -d "$HOME/.local/share/applications" ]; then
+	/usr/local/bin/fix-magpie-user-desktop --ensure >/dev/null 2>&1 || true
+fi
+(
+	for _ in $(seq 1 60); do
+		if [ -S "$XDG_RUNTIME_DIR/wayland-0" ] || [ -S "$XDG_RUNTIME_DIR/umbriel-wayland-0.sock" ]; then
+			break
+		fi
+		sleep 1
+	done
+	WAYLAND_DISPLAY=wayland-0 systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null || true
+	systemctl --user restart xdg-desktop-portal-gtk 2>/dev/null || true
+	if command -v noctalia-location-sync >/dev/null 2>&1; then
+		sleep 3
+		noctalia-location-sync >/dev/null 2>&1 &
+	fi
+) >/dev/null 2>&1 &
+
 # Do not wrap the compositor in stdbuf: stdbuf rewrites LD_PRELOAD, which would
 # replace the card0 render-node shim while the compositor runs.
 #
