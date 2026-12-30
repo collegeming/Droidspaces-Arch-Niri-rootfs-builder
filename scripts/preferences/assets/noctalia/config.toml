@@ -17,8 +17,8 @@ wallpaper_placement = "floating"
 wallpaper_position = "auto"
 
 [bar.default]
-# 对应 Nyxuri §5，P1 试验项：胶囊顶栏。顶栏本体完全透明，只画胶囊。
-background_opacity = 0.0
+# 胶囊顶栏背景：保持胶囊样式，同时给顶栏一条半透明毛玻璃底（Umbriel/Niri 一致）。
+background_opacity = 0.55
 capsule = true
 capsule_radius = 80
 capsule_opacity = 0.79

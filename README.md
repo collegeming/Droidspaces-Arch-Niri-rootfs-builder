@@ -169,7 +169,8 @@ tiled_edge_resize = true
 
 - **Noctalia 动态取色**：`assets/noctalia/settings.toml` 合并了顶栏 `network_tx`/`network_rx`、`source=wallpaper`、`m3-content`、`sync_color_scheme=true`、默认/各输出壁纸和 `anland-0`/`WL-1`/`ANLAND-1` 锁屏控件；`assets/noctalia/theme-dynamic.toml` 启用 Nyxuri 模板。
 - **壁纸驱动的深/浅色模式**：Noctalia 内置 `mode="auto"` 按 `[location]` 的日出日落切换，不读取壁纸明暗；默认 `mode="dark"`，并通过 `noctalia-wallpaper-mode` hook（`started` / `wallpaper_changed`）用 ffmpeg 采样当前壁纸平均亮度，低于 0.50 切 dark、否则 light，避免纯黑壁纸仍显示浅色界面。
-- **Noctalia 面板**：与参考设备一致，`[shell.panel]` 使用 `transparency_mode="glass"`、`control_center_placement="floating"`、`control_center_position="auto"`、`wallpaper_placement="floating"`、`wallpaper_position="auto"`；`settings_window_translucent=false`。胶囊顶栏仍保持 `bar.default.background_opacity=0.0`，浮动面板不继承该透明背景。
+- **Noctalia 面板**：与参考设备一致，`[shell.panel]` 使用 `transparency_mode="glass"`、`control_center_placement="floating"`、`control_center_position="auto"`、`wallpaper_placement="floating"`、`wallpaper_position="auto"`；`settings_window_translucent=false`。浮动面板不继承顶栏背景，顶栏保留半透明背景（见下条）。
+- **状态栏毛玻璃**：`bar.default.background_opacity=0.55` 让状态栏保留半透明背景，`umbriel/preferences.toml` 的 bar layer rule `blur_ignore_alpha=0.0` 让透明/半透明顶栏也参与 Umbriel 模糊；Noctalia 的 `capsule` 样式不变。修改后需 `noctalia msg config-reload`（Umbriel 合成器侧 layer rule 通过 `umbriel config-replace <desktop.toml>` 重载）。
 - **Nyxuri 模板**：`assets/nyxuri/templates/` 包含 `gtk-3.0.css`、`gtk-4.0.css`、`niri-glow-material-you.kdl`、`palette.toml`；构建时安装到 `~/.config/nyxuri/templates/`。
 - **壁纸包**：`assets/wallpapers/` 现在包含从设备旧容器同步并人工筛选的 61 张本地壁纸（已移除 12 张含明显人物的图片）；构建时全部安装到 `~/图片/Wallpapers/`，Noctalia 默认壁纸仍指向 `blue_night_fishbowl.webp`（SHA-256 `0c8c111253bbc75d017dd962fe49750b96609be4746b0c6b02384782538c0168`）。
 - **kitty**：`assets/kitty/themes/noctalia.conf` 随 Noctalia 动态生成；`kitty.conf` 末尾 `include themes/noctalia.conf`，默认不再使用 Frappé 静态配色。

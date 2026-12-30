@@ -61,7 +61,7 @@ default_floating = true
 [[layer_rule]]
 match.namespace = '^noctalia-(bar-[^"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^"]*)$'
 blur = true
-blur_ignore_alpha = 0.4
+blur_ignore_alpha = 0.0
 blur_popups = true
 
 [[layer_rule]]
