@@ -25,7 +25,7 @@ if [[ ! -f "$keys" && ${here##*/} == native && -f "$here/../umbriel-keybinds.tom
     keys="$here/../umbriel-keybinds.toml"
 fi
 [[ -f "$keys" ]] || { echo "install-native-session: missing $keys" >&2; exit 1; }
-for name in umbriel-native-desktop umbriel-native-session.service umbriel-native-desktop.toml; do
+for name in umbriel-native-desktop umbriel-native-session.service umbriel-native-desktop.toml 60-arch-umbriel.conf; do
     [[ -f "$here/$name" ]] || { echo "install-native-session: missing $here/$name" >&2; exit 1; }
 done
 
@@ -41,6 +41,10 @@ fi
 install -Dm0755 "$here/umbriel-native-desktop" "$root/usr/local/bin/umbriel-native-desktop"
 install -Dm0644 "$here/umbriel-native-session.service" "$root/etc/systemd/system/umbriel-native-session.service"
 install -Dm0644 "$here/umbriel-native-desktop.toml" "$root/etc/umbriel-native-desktop.toml"
+dropin="$root/etc/systemd/system/umbriel-native-session.service.d/60-arch-umbriel.conf"
+if [[ ! -e $dropin && ! -L $dropin ]]; then
+    install -Dm0644 "$here/60-arch-umbriel.conf" "$dropin"
+fi
 
 if [[ -z "$root" && -d /run/systemd/system ]]; then
     systemctl daemon-reload

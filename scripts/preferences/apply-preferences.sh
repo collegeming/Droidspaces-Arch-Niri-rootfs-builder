@@ -24,7 +24,7 @@
 set -eu
 umask 022
 
-PREFERENCES_VERSION=2026.12.27
+PREFERENCES_VERSION=2026.12.30
 
 PROFILE=${PREFERENCES_PROFILE:-arch-niri-noctalia}
 FONT_SIZE=${PREFERENCES_FONT_SIZE:-12.0}
@@ -1367,6 +1367,7 @@ step_kitty() {
         kitty_expr="s|^shell /usr/bin/fish|# shell /usr/bin/fish|;s/@FONT_SIZE@/$FONT_SIZE/g"
     fi
     install_asset "$USER_HOME/.config/kitty/themes/frappe.conf" kitty/themes/frappe.conf 0644 || return 1
+    install_asset "$USER_HOME/.config/kitty/themes/noctalia.conf" kitty/themes/noctalia.conf 0644 || return 1
     install_asset "$USER_HOME/.config/kitty/kitty.conf" kitty/kitty.conf 0644 "$kitty_expr" || return 1
     return 0
 }
@@ -1845,7 +1846,17 @@ step_noctalia() {
     # 状态栏/小组件设置（音量标签、网络 VPN 标签、媒体进度、主题、锁屏布局）
     # 保存在 state 目录的 settings.toml，不在 config.toml 里。设备上已按使用
     # 习惯调好，镜像沿用同一份，避免每次重建后重新点设置。
-    install_asset "$USER_HOME/.local/state/noctalia/settings.toml" noctalia/settings.toml 0644
+    # 资产中的 /home/colle 占位在安装时替换为实际用户家目录，支持自定义用户名。
+    noct_home_expr="s|/home/colle|$USER_HOME|g"
+    install_asset "$USER_HOME/.local/state/noctalia/settings.toml" noctalia/settings.toml 0644 "$noct_home_expr"
+    install_asset "$USER_HOME/.config/noctalia/theme-dynamic.toml" noctalia/theme-dynamic.toml 0644 "$noct_home_expr"
+    # Nyxuri 模板与默认壁纸：从 niri 容器同步到 Umbriel 的动态取色素材。
+    for noct_template in gtk-3.0.css gtk-4.0.css niri-glow-material-you.kdl palette.toml; do
+        install_asset "$USER_HOME/.config/nyxuri/templates/$noct_template" \
+            "nyxuri/templates/$noct_template" 0644 || return 1
+    done
+    install_asset "$USER_HOME/图片/Wallpapers/blue_night_fishbowl.webp" \
+        wallpapers/blue_night_fishbowl.webp 0644 || return 1
 
     # Mali GPU 监控插件（源码在 xring 仓库 src/noctalia-mali-gpu，构建时由
     # xring kit 安装到 /usr/local/share/droidspaces/noctalia-plugins）。插件

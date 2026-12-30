@@ -67,6 +67,8 @@ jobs:
           docker run --rm --platform linux/arm64 \
             -e ANLAND_REPO \
             -e ANLAND_COMMIT \
+            -e KWIN_PATCH=/kde-src/kwin-fedora45.patch \
+            -v "$PWD/.github/kde:/kde-src:ro" \
             -v "$PWD/.kde-out:/out" \
             "$FEDORA_IMAGE" bash -c '
               set -euo pipefail
@@ -78,10 +80,16 @@ jobs:
               git -C /tmp/anland checkout --quiet --detach FETCH_HEAD
               cd /tmp/anland/producers/kde/Fedora43_v5
               chmod +x build.sh
+              # build.sh 用 `rpm -K` 校验刚编出来的 RPM；rpmbuild 不签名，
+              # 默认校验会以 "digests SIGNATURES NOT OK" 失败。这里只跳过
+              # 签名检查，摘要校验仍然生效；安装侧本来就用 dnf --nogpgcheck。
+              sed -i "s/rpm -K /rpm -K --nosignature /g" build.sh
               WORKDIR=/root/kde-packages JOBS="$(nproc)" ./build.sh
               test -d /root/kde-packages/kwin
               find /root/kde-packages/kwin -maxdepth 1 -type f -name "kwin-*.rpm" -exec cp -v {} /out/ \;
-              rpm -qp --queryformat "%{VERSION}\n" /root/kde-packages/kwin/kwin-*.rpm | head -n1 > /out/.kwin-version
+              # head -n1 会提前关闭管道，在 set -o pipefail 下让 rpm 收到
+              # SIGPIPE（exit 141）；sed 会读完整个输入，不会触发。
+              rpm -qp --queryformat "%{VERSION}\n" /root/kde-packages/kwin/kwin-*.rpm 2>/dev/null | sed -n '1p' > /out/.kwin-version
             '
           test -s .kde-out/.kwin-version
           ls -l .kde-out

@@ -10,3 +10,6 @@
 #
 # [input.touchpad]
 # natural_scroll = false
+#
+# 默认布局已由受管片段设为半屏平铺（layout.scrolling.default_extent_fraction = 0.5）
+# 并启用 tiled_edge_resize；如需个人覆盖，可在此文件写同名键。

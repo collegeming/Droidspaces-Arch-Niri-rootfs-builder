@@ -1,50 +1,71 @@
 English | [中文](README.md)
 
-# Droidspaces RootFS Builder
+# Droidspaces Arch + Noctalia / Fedora + KDE RootFS Builder (XRING-O3)
 
-Build ARM64 Linux RootFS images for Droidspaces on Android with GitHub Actions. Choose Debian, Ubuntu, Fedora, or Arch Linux, select KDE, KDE Mobile, GNOME, Anland Next, Niri, Hyprland, Mango, Denial, or command-line mode, then import the generated `.tar.xz` archive into Droidspaces.
+This repository was formerly `Droidspaces-Arch-Niri-rootfs-builder`; it is now **`Droidspaces-Arch-Noctalia-rootfs-builder`**. Old GitHub URLs redirect. The default branch remains `xring-o3-mali`.
 
-![Debian 13 KDE running with Anland Wayland](docs/images/debian-kde-wayland.jpg)
+It builds ARM64 Droidspaces rootfs archives for the **Xiaomi Pad 9 Pro Max (M367FC / XRING-O3 / Android 17 / Mali-G2-Ultra-NX)**:
 
-**Quick start:** Fork this repository → open `Actions` → run “Build and Release Droidspaces RootFS” → download the RootFS from `Releases`.
+| System | Desktop | Default session |
+| --- | --- | --- |
+| Arch Linux | Umbriel + Noctalia | P1 nested desktop; a separate native Anland zero-copy stage/ICD is attached to the Release |
+| Arch Linux | niri + Noctalia | `niri-anland` |
+| Fedora 45 | KDE Plasma 6.8 | Anland-patched KWin |
 
-Subscribe to the rolling desktop feed in Droidspaces: [Chinese RootFS (GitHub)](https://github.com/Goldzxcbug/Droidspaces-rootfs-Desktop-builder/releases/download/droidspaces-rootfs-all-wayland/rootfs_zh.json), [Chinese RootFS (CNB)](https://cnb.cool/goldzxcbug/droidspaces-package/-/releases/download/droidspaces-rootfs-all-wayland/rootfs_zh.json), or [English RootFS (GitHub)](https://github.com/Goldzxcbug/Droidspaces-rootfs-Desktop-builder/releases/download/droidspaces-rootfs-all-wayland/rootfs_en.json).
+All three use the same XRING-O3 Mali stack, device profile, `desktop-session` orchestration and preference pipeline.
 
-## Prerequisites on XRING-O3
+## Common device prerequisites
 
-This builder produces the RootFS only; it does not make the device capable of running Droidspaces. On XRING-O3 (Xiaomi Pad 9 Pro Max / M367FC / Android 17), the stock GKI kernel does not expose the namespace, cgroup, and mount capabilities Droidspaces needs. Directly importing a RootFS fails at container startup.
+1. Obtain temporary root with **CVE-2026-98260** and install **KernelSU + lkm4ctr 4.0.5**. Root is lost on reboot. Verify `droidspaces check --json` reports `"requirements_met":1`.
+2. Install **Droidspaces 7.6.0** (verified on the current device; CLI is `/data/local/Droidspaces/bin/droidspaces`).
+3. Install upstream **Anland 5.24** (`Anland-v5.24.apk` and `anland-daemon.zip`). This repository does not modify Anland itself and does not publish a custom Anland APK.
+4. Install the host MaliBridge bundle `xring-o3-mali-host-2026.11.08-2` or its KSU zip from [`collegeming/xring-o3-droidspaces-package`](https://github.com/collegeming/xring-o3-droidspaces-package/releases/tag/xring-o3-mali-host-2026.11.08-2). Run `start-bridge.sh`, `anland-link.sh` and `verify-host.sh`; update `host.env` for the container name.
+5. Use Mali stack `2026.11.12-v1` (pinned in the build workflows). Container config: `enable_anland=1`, `enable_gpu_mode=1`, `bind_mounts=/dev/dma_heap:/dev/dma_heap`. Open the Anland consumer window with `SecondaryActivity --es socket_path <container-socket> --es window_name <name>`.
 
-1. **Obtain temporary root with CVE-2026-98260.** Use it only to load kernel modules and prepare the container. It does not modify boot, flash the kernel, or provide permanent root; it is lost on reboot and must be repeated.
-2. **Load the KSU module from [cyanmint/lkm4ctr](https://github.com/cyanmint/lkm4ctr).** The module supplies the LKM capabilities Droidspaces needs, so containers can run without flashing a custom kernel. Verify `/dev`, cgroup, and mount interfaces before starting the container.
+See [`docs/xring-o3-deploy.md`](docs/xring-o3-deploy.md) for the full per-system deployment guide and rollback commands.
 
-Both steps are device-side prerequisites, not part of this repository's image build. Host scripts, KSU module installation, and Mali stack bundles live in [collegeming/xring-o3-droidspaces-package](https://github.com/collegeming/xring-o3-droidspaces-package).
+## Workflows and releases
 
-## What it provides
+- **`.github/workflows/build-xring-o3-release.yml`** — choose `all`, `arch-umbriel`, `arch-niri` or `fedora-kde`; builds the selected rootfs images and, for Umbriel, the native Anland stage and zero-copy ICD; publishes one GitHub Release containing all selected systems, `SHA256SUMS`, `install-umbriel-native-release.sh` and the deployment guide. `image_version` is also the immutable Release tag.
+- `build-rootfs-releases.yml` / `-en.yml` — generic single-system builds; `desktop` now includes `Umbriel`. With `device_profile=xring-o3`, only Arch+niri, Arch+umbriel and Fedora-45+kde are accepted.
+- `build-umbriel-rootfs.yml` — P1 nested Arch+Umbriel rootfs only.
+- `umbriel-native-anland-build.yml` — builds the native Anland wlroots/Umbriel stage and the MaliBridge zero-copy client ICD; also called by the three-system workflow.
+- `build-anland-kde-packages.yml` — builds Anland-patched KWin RPMs for Fedora 45 into the rolling `anland-kde-packages` Release.
 
-- Seven distribution targets, with X11 and Anland Wayland support depending on the selected profile and distribution.
-- Optional Chinese locale, Fcitx5, Snapdragon GPU support, audio forwarding, development tools, and Docker.
-- Automatic GitHub Release publishing, desktop session startup, USB management, and in-container maintenance tools.
+Pinned upstreams: wlroots `0.20.3`, Umbriel `v1.1.0`, Anland `5.24`, xring kit `c3a4ea4a…`.
 
-## Documentation
+## Arch + Umbriel: P1 rootfs and native zero-copy stage
 
-- [Documentation index and desktop screenshots](docs/en/README.md)
-- [Build with Actions and import into Droidspaces](docs/en/quick-start.md)
-- [Supported distributions and build options](docs/en/build-options.md)
-- [Desktop startup and Anland Wayland setup](docs/en/desktop-and-anland.md)
-- [TUI, USB, firmware, and local builds](docs/en/advanced-usage.md)
-- [Script maintenance guide](scripts/README_english.md)
+The rootfs boots the P1 nested session (outer `niri-anland`, inner Umbriel/Noctalia with a software-rendering workaround) so it works immediately and remains the fallback. The Release also contains:
 
-## Targets
+- `umbriel-native-stage-*.tar.gz` — wlroots 0.20.3 with the in-tree Anland output backend, Umbriel patches, `libdisplay_producer.so`;
+- `umbriel-linear-icd.tar.gz` — MaliBridge zero-copy clients (`desktop`, `hook-fixed`, etc.);
+- `install-umbriel-native-release.sh` — verifies checksums, installs the stage/session, creates an isolated `zc3` DMA-BUF profile, and leaves the running session untouched.
 
-`Debian-13`, `Ubuntu-24`, `Ubuntu-25`, `Ubuntu-26`, `Fedora-43`, `Fedora-44`, and `Arch`. GNOME, Niri, Hyprland, Mango, and Denial are available on Debian 13, Ubuntu 26, Fedora 43/44, and Arch Linux ARM. See the [build options guide](docs/en/build-options.md) for desktop and display-backend compatibility.
+Run it inside the container as root, then follow the printed activation commands to disable `desktop-session.service`, install `90-umbriel-dmabuf.conf`, and enable `umbriel-native-session.service`. `60-arch-umbriel.conf` is installed when absent to make the native and P1 services mutually exclusive.
 
-## Acknowledgements
+## Preferences
 
-- [Droidspaces-OSS](https://github.com/ravindu644/Droidspaces-OSS/): runtime foundation.
-- [mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container): Snapdragon GPU driver support.
-- [droidspaces-media-decode](https://github.com/Re-s/droidspaces-media-decode): Android MediaCodec hardware decoding for containers.
-- [Anland](https://github.com/superturtlee/anland): Wayland display backend and related work.
-- [Droidspaces USB Manager](https://github.com/Yizhou147/Droidspaces-USB-Manager): USB storage and ADB device management.
----
+Assets live under `scripts/preferences/assets/` and are applied by `scripts/preferences/apply-preferences.sh` during rootfs build.
 
-[All desktop screenshots](docs/en/README.md#screenshots) · [中文 README](README.md)
+- **Umbriel TOML layers**: managed `/usr/local/share/droidspaces/umbriel-preferences.toml` (rebuilt from `assets/umbriel/preferences.toml`) and optional user `~/.config/umbriel/preferences.toml` (template only when missing; existing user content is preserved). The managed fragment defaults to half-screen scrolling tiling (`default_extent_fraction = 0.5`) and edge resizing (`tiled_edge_resize = true`); users can override keys in their own file.
+- **Synced niri → Umbriel preferences**: Noctalia dynamic theming (`theme-dynamic.toml`), Nyxuri templates (`~/.config/nyxuri/templates/`), kitty `themes/noctalia.conf` and its include, GTK4 without forced dark mode, Noctalia bar network widgets, fishbowl default wallpaper, and lockscreen widgets for `anland-0`, `WL-1` and `ANLAND-1`.
+- Paths written as `/home/colle` in assets are replaced with the real user home during installation, so custom usernames work. Only the default `blue_night_fishbowl.webp` wallpaper is bundled; personal wallpaper collections are not included.
+- Noctalia location is not hard-coded: `noctalia-location-sync` updates it from the public IP.
+- Fedora KDE uses `scripts/configure-fedora-kde.sh` instead of the Arch preference script.
+
+## GPU / zero-copy boundaries
+
+- Do not create `renderD128`, overwrite system Mesa, or run global `ldconfig`. Chromium/Electron/Xwayland use distribution Mesa + adapted ICD; WebKit uses `libdrmfake`; containers have no user namespaces.
+- Native Umbriel `zc3` was verified on the device: 3408×2272@120, 2x scale, Noctalia/kitty sharing 6/3 DMA-BUF inodes with the compositor, a new terminal with 3 DMA-BUFs and 0 SHM pools, 31m52s uptime without restart or budget refusal. P1 nested uses llvmpipe and is not a zero-copy path.
+- Application-to-compositor DMA-BUF is evidenced; direct scanout is not claimed. Startup still logs one `Failed to pick primary buffer format` before normal output.
+
+## Related projects
+
+- [collegeming/xring-o3-droidspaces-package](https://github.com/collegeming/xring-o3-droidspaces-package) — host scripts, KSU modules, Mali stack bundle and niri packages.
+- [Goldzxcbug/Droidspaces-rootfs-Desktop-builder](https://github.com/Goldzxcbug/Droidspaces-rootfs-Desktop-builder) — upstream template.
+- [ravindu644/Droidspaces-OSS](https://github.com/ravindu644/Droidspaces-OSS) — Droidspaces runtime.
+- [ASEbrahim/MaliBridge](https://github.com/ASEbrahim/MaliBridge) — MaliBridge upstream.
+- [SuperTurtleDev/anland](https://github.com/SuperTurtleDev/anland) — Anland upstream (not modified by this repository).
+- [noctalia-dev/umbriel](https://github.com/noctalia-dev/umbriel) / [YaLTeR/niri](https://github.com/YaLTeR/niri) — compositors.
+- [noctalia-dev/noctalia](https://github.com/noctalia-dev/noctalia) — desktop shell.

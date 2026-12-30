@@ -26,7 +26,17 @@ unfocused = "#00000000"
 [layout]
 gap = 8
 
+[layout.scrolling]
+# 与设备上 niri 版本一致：默认半屏平铺；新开终端占一半宽度。
+default_extent_fraction = 0.5
+center_underfull_strip = true
+center_focused = "never"
+
 # ---- 输入（原 niri config.kdl：xkb layout us、numlock、tap、natural-scroll） ----
+[input]
+# 允许拖动平铺窗口边缘调整宽度。
+tiled_edge_resize = true
+
 [input.keyboard]
 layout = "us"
 numlock_toggle = true

@@ -1,4 +1,4 @@
-name: 构建 Umbriel 候选 RootFS
+name: 构建 Arch + Umbriel/Noctalia RootFS（P1 嵌套候选）
 
 on:
   workflow_dispatch:
@@ -68,7 +68,7 @@ jobs:
           # 构建脚本随后会 chmod +x；Repository 中保持 0644，先检查文件存在。
           test -f scripts/desktops/umbriel.sh
           grep -q 'Umbriel|umbriel' scripts/lib/desktop-config.sh
-          grep -q 'desktop" == umbriel' scripts/lib/desktop-config.sh
+          grep -q 'Arch/umbriel' scripts/lib/desktop-config.sh
           source scripts/lib/desktop-config.sh
           test "$(desktop_normalize Umbriel)" = umbriel
           desktop_target_supported Arch umbriel

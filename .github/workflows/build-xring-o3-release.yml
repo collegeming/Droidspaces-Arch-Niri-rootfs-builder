@@ -1,0 +1,312 @@
+name: 构建 XRING-O3 三系统 RootFS 并发布
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_scope:
+        description: 选择要构建的系统组合
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - arch-umbriel
+          - arch-niri
+          - fedora-kde
+      image_version:
+        description: 版本号与 Release 标签（每次发布使用新值）
+        required: true
+        type: string
+        default: xring-o3-20261230
+      custom_username:
+        description: 桌面用户（UID 1000）
+        required: true
+        type: string
+        default: colle
+      desktop_autostart:
+        description: 启用桌面会话开机自启动
+        required: true
+        type: boolean
+        default: true
+      apply_preferences:
+        description: 应用桌面偏好设置
+        required: true
+        type: boolean
+        default: true
+      enable_fcitx5:
+        description: 预装 fcitx5 中文输入法
+        required: true
+        type: boolean
+        default: true
+      publish_release:
+        description: 发布为 GitHub Release（三系统构建默认发布）
+        required: true
+        type: boolean
+        default: true
+      mark_latest:
+        description: 将本次 Release 标记为 Latest
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-xring-o3-release-${{ inputs.image_version }}
+  cancel-in-progress: false
+
+jobs:
+  arch-umbriel:
+    name: Arch + Umbriel/Noctalia
+    if: ${{ inputs.build_scope == 'all' || inputs.build_scope == 'arch-umbriel' }}
+    uses: ./.github/workflows/build-rootfs-core.yml
+    with:
+      ui_language: zh
+      build_target: Arch
+      custom_username: ${{ inputs.custom_username }}
+      desktop: Umbriel
+      desktop_autostart: ${{ inputs.desktop_autostart }}
+      display_backend: anland-wayland
+      PulseAudio: none
+      enable_zh_tz: true
+      enable_mesa: true
+      nosnap: true
+      enable_systemd257: false
+      enable_srf: ${{ inputs.enable_fcitx5 }}
+      enable_binfmt: false
+      enable_yj: true
+      enable_kfgj: false
+      enable_zip: true
+      enable_docker: false
+      wayland_package_repository: collegeming/xring-o3-droidspaces-package
+      apply_preferences: ${{ inputs.apply_preferences }}
+      device_profile: xring-o3
+      mali_stack_bundle_url: https://github.com/collegeming/xring-o3-droidspaces-package/releases/download/xring-o3-mali-stack-2026.11.12/xring-o3-mali-stack-2026.11.12-v1.tar.zst
+      mali_stack_bundle_sha256: b628b688ccd287a4d7c953c4ae93743b9a79d4e0e6f1cdaac15a2f7e047d3e06
+      mali_stack_version: 2026.11.12-v1
+      output_scale: "2"
+      output_mode: native
+      build_id: ${{ inputs.image_version }}
+      publish_release: false
+
+  arch-niri:
+    name: Arch + niri/Noctalia
+    if: ${{ inputs.build_scope == 'all' || inputs.build_scope == 'arch-niri' }}
+    uses: ./.github/workflows/build-rootfs-core.yml
+    with:
+      ui_language: zh
+      build_target: Arch
+      custom_username: ${{ inputs.custom_username }}
+      desktop: Niri
+      desktop_autostart: ${{ inputs.desktop_autostart }}
+      display_backend: anland-wayland
+      PulseAudio: none
+      enable_zh_tz: true
+      enable_mesa: true
+      nosnap: true
+      enable_systemd257: false
+      enable_srf: ${{ inputs.enable_fcitx5 }}
+      enable_binfmt: false
+      enable_yj: true
+      enable_kfgj: false
+      enable_zip: true
+      enable_docker: false
+      wayland_package_repository: collegeming/xring-o3-droidspaces-package
+      apply_preferences: ${{ inputs.apply_preferences }}
+      device_profile: xring-o3
+      mali_stack_bundle_url: https://github.com/collegeming/xring-o3-droidspaces-package/releases/download/xring-o3-mali-stack-2026.11.12/xring-o3-mali-stack-2026.11.12-v1.tar.zst
+      mali_stack_bundle_sha256: b628b688ccd287a4d7c953c4ae93743b9a79d4e0e6f1cdaac15a2f7e047d3e06
+      mali_stack_version: 2026.11.12-v1
+      output_scale: "2"
+      output_mode: native
+      build_id: ${{ inputs.image_version }}
+      publish_release: false
+
+  fedora-kde:
+    name: Fedora 45 + KDE
+    if: ${{ inputs.build_scope == 'all' || inputs.build_scope == 'fedora-kde' }}
+    uses: ./.github/workflows/build-rootfs-core.yml
+    with:
+      ui_language: zh
+      build_target: Fedora-45
+      custom_username: ${{ inputs.custom_username }}
+      desktop: KDE
+      desktop_autostart: ${{ inputs.desktop_autostart }}
+      display_backend: anland-wayland
+      PulseAudio: none
+      enable_zh_tz: true
+      enable_mesa: true
+      nosnap: true
+      enable_systemd257: false
+      enable_srf: ${{ inputs.enable_fcitx5 }}
+      enable_binfmt: false
+      enable_yj: true
+      enable_kfgj: false
+      enable_zip: true
+      enable_docker: false
+      wayland_package_repository: collegeming/xring-o3-droidspaces-package
+      apply_preferences: ${{ inputs.apply_preferences }}
+      device_profile: xring-o3
+      mali_stack_bundle_url: https://github.com/collegeming/xring-o3-droidspaces-package/releases/download/xring-o3-mali-stack-2026.11.12/xring-o3-mali-stack-2026.11.12-v1.tar.zst
+      mali_stack_bundle_sha256: b628b688ccd287a4d7c953c4ae93743b9a79d4e0e6f1cdaac15a2f7e047d3e06
+      mali_stack_version: 2026.11.12-v1
+      output_scale: "2"
+      output_mode: native
+      build_id: ${{ inputs.image_version }}
+      publish_release: false
+
+  native:
+    name: Umbriel 原生 Anland 桌面与零拷贝客户端
+    if: ${{ inputs.build_scope == 'all' || inputs.build_scope == 'arch-umbriel' }}
+    uses: ./.github/workflows/umbriel-native-anland-build.yml
+    with:
+      target: all
+
+  publish:
+    name: 整理三系统资产并发布
+    needs: [arch-umbriel, arch-niri, fedora-kde, native]
+    if: ${{ !cancelled() && (needs.arch-umbriel.result == 'success' || needs.arch-umbriel.result == 'skipped') && (needs.arch-niri.result == 'success' || needs.arch-niri.result == 'skipped') && (needs.fedora-kde.result == 'success' || needs.fedora-kde.result == 'skipped') && (needs.native.result == 'success' || needs.native.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+
+      - name: 下载三套 RootFS 产物
+        uses: actions/download-artifact@v7
+        with:
+          pattern: "*-rootfs"
+          merge-multiple: true
+          path: release_assets
+
+      - name: 下载 Umbriel 原生桌面产物
+        if: ${{ inputs.build_scope == 'all' || inputs.build_scope == 'arch-umbriel' }}
+        uses: actions/download-artifact@v7
+        with:
+          pattern: "umbriel-native-anland-full-*"
+          path: _artifacts/native
+
+      - name: 下载 Umbriel 零拷贝客户端产物
+        if: ${{ inputs.build_scope == 'all' || inputs.build_scope == 'arch-umbriel' }}
+        uses: actions/download-artifact@v7
+        with:
+          pattern: "umbriel-linear-icd-*"
+          path: _artifacts/icd
+
+      - name: 整理资产并生成校验和
+        env:
+          BUILD_SCOPE: ${{ inputs.build_scope }}
+          IMAGE_VERSION: ${{ inputs.image_version }}
+        run: |
+          set -euo pipefail
+          mkdir -p release_assets
+          find _artifacts/native -type f \( -name 'umbriel-native-stage-*.tar.gz' -o -name 'umbriel-native-stage-*.tar.gz.sha256' \) \
+            -exec cp -v {} release_assets/ \; 2>/dev/null || true
+          find _artifacts/icd -type f -name 'umbriel-linear-icd.tar.gz*' \
+            -exec cp -v {} release_assets/ \; 2>/dev/null || true
+          cp scripts/umbriel/native/install-umbriel-native-release.sh release_assets/
+          cp docs/xring-o3-deploy.md release_assets/ 2>/dev/null || true
+          for archive in release_assets/*.tar.xz; do
+            [ -e "$archive" ] || continue
+            (cd release_assets && sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
+          done
+          case "$BUILD_SCOPE" in
+            all)
+              test "$(find release_assets -maxdepth 1 -name '*.tar.xz' | wc -l)" -eq 3
+              test -f release_assets/umbriel-linear-icd.tar.gz
+              test -n "$(find release_assets -maxdepth 1 -name 'umbriel-native-stage-*.tar.gz' -print -quit)"
+              ;;
+            arch-umbriel)
+              test "$(find release_assets -maxdepth 1 -name '*.tar.xz' | wc -l)" -eq 1
+              test -f release_assets/umbriel-linear-icd.tar.gz
+              test -n "$(find release_assets -maxdepth 1 -name 'umbriel-native-stage-*.tar.gz' -print -quit)"
+              ;;
+            *)
+              test "$(find release_assets -maxdepth 1 -name '*.tar.xz' | wc -l)" -eq 1
+              ;;
+          esac
+          (cd release_assets && sha256sum ./* > SHA256SUMS)
+          ls -lh release_assets
+
+      - name: 生成 Release 说明
+        env:
+          IMAGE_VERSION: ${{ inputs.image_version }}
+          BUILD_SCOPE: ${{ inputs.build_scope }}
+          CUSTOM_USERNAME: ${{ inputs.custom_username }}
+        run: |
+          set -euo pipefail
+          {
+            echo "# Droidspaces XRING-O3 三系统 RootFS ${IMAGE_VERSION}"
+            echo
+            echo "- 构建提交：\`${GITHUB_SHA}\`"
+            echo "- 工作流运行：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- 目标设备：小米平板 9 Pro Max（M367FC / XRING-O3 / Android 17 / Mali-G2-Ultra-NX）"
+            echo "- 桌面用户：\`${CUSTOM_USERNAME}\`（UID 1000）"
+            echo
+            echo "## 本次包含的系统"
+            echo
+            echo "| 系统 | 桌面 | RootFS 归档 | 附加资产 |"
+            echo "| --- | --- | --- | --- |"
+            if ls release_assets/Arch-Umbriel-*.tar.xz >/dev/null 2>&1; then
+              echo "| Arch Linux | Umbriel + Noctalia（原生 Anland 零拷贝） | \`$(basename release_assets/Arch-Umbriel-*.tar.xz)\` | 原生 stage、零拷贝 ICD、独立安装脚本 |"
+            fi
+            if ls release_assets/Arch-Niri-*.tar.xz >/dev/null 2>&1; then
+              echo "| Arch Linux | niri + Noctalia | \`$(basename release_assets/Arch-Niri-*.tar.xz)\` | 无需附加资产 |"
+            fi
+            if ls release_assets/Fedora-KDE-*.tar.xz >/dev/null 2>&1; then
+              echo "| Fedora 45 | KDE Plasma + patched KWin | \`$(basename release_assets/Fedora-KDE-*.tar.xz)\` | 无需附加资产 |"
+            fi
+            echo
+            echo "## Arch + Umbriel/Noctalia 说明"
+            echo
+            echo "RootFS 默认启动外层 niri-anland + 内层 Umbriel P1 嵌套桌面，便于首次导入即可用。要启用本机已验证的 Umbriel 原生 Anland 零拷贝桌面（zc3 路径），请在容器内使用本 Release 的 \`umbriel-native-stage-*.tar.gz\`、\`umbriel-linear-icd.tar.gz\` 和 \`install-umbriel-native-release.sh\` 安装独立 profile；安装器不会自动切换当前桌面。完整命令见 Release 附件 \`xring-o3-deploy.md\`。"
+            echo
+            echo "## 设备复刻前提"
+            echo
+            echo "1. 设备需先完成临时 root（CVE-2026-98260）、KernelSU 与 lkm4ctr 模块加载；重启后需重新执行。"
+            echo "2. 安装 Droidspaces 7.6.0、Anland 5.24（Android consumer + host daemon）、宿主 MaliBridge host bundle/KSU 模块，以及 xring-o3 Mali stack \`2026.11.12-v1\`。"
+            echo "3. 容器配置启用 \`enable_anland=1\`、\`enable_gpu_mode=1\` 并绑定 \`/dev/dma_heap\`；宿主先启动 MaliBridge，再通过 Anland 的 \`socket_path\` 启动显示窗口。"
+            echo
+            echo "统一前提与三种系统的逐步操作见 [README](https://github.com/collegeming/Droidspaces-Arch-Noctalia-rootfs-builder#readme) 和 [XRING-O3 三系统部署说明](https://github.com/collegeming/Droidspaces-Arch-Noctalia-rootfs-builder/blob/xring-o3-mali/docs/xring-o3-deploy.md)。"
+            echo
+            echo "## 已知边界"
+            echo
+            echo "- 三个系统共用 MaliBridge GPU 栈；容器内没有 renderD，依赖 card0 兼容路径。"
+            echo "- Arch + Umbriel 的 P1 嵌套 rootfs 与原生零拷贝 stage 是分开的交付物；原生 stage 需要手动安装并切换服务。"
+            echo "- 零拷贝证据覆盖应用窗口缓冲到合成器；不宣称直接 scanout 或所有应用无 SHM 辅助表面。"
+            echo "- 构建工作流使用滚动软件源；同一提交重建不保证逐字节相同的 rootfs，请以本次 Release 的 SHA-256 为准。"
+            echo
+            echo "## 校验"
+            echo
+            echo "下载后先运行 \`sha256sum -c SHA256SUMS\`，再对每个 \`.tar.xz\` 运行 \`xz -t\`。"
+          } > release-notes.md
+          cat release-notes.md
+
+      - name: 上传汇总构建产物
+        uses: actions/upload-artifact@v6
+        with:
+          name: xring-o3-release-${{ inputs.image_version }}
+          path: |
+            release_assets/
+            release-notes.md
+          retention-days: 14
+
+      - name: 发布 GitHub Release
+        if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.image_version }}
+          MARK_LATEST: ${{ inputs.mark_latest }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在；请换一个新的 image_version，避免覆盖不可变发布。" >&2
+            exit 1
+          fi
+          args=(release_assets/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Droidspaces XRING-O3 三系统 RootFS $TAG" --notes-file release-notes.md)
+          if [ "$MARK_LATEST" = "true" ]; then
+            args+=(--latest)
+          fi
+          gh release create "$TAG" "${args[@]}"

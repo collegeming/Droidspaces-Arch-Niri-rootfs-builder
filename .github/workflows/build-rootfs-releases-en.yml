@@ -15,6 +15,7 @@ on:
           - Ubuntu-26
           - Fedora-43
           - Fedora-44
+          - Fedora-45
           - Arch
           - all
           - all-wayland
@@ -35,6 +36,7 @@ on:
           - GNOME
           - Anland Next
           - Niri
+          - Umbriel
           - Hyprland
           - Mango
           - Denial
@@ -49,7 +51,7 @@ on:
         type: boolean
         default: true
       display_backend:
-        description: Display backend (Arch KDE and KDE mobile/GNOME/Anland Next/Niri/Hyprland/Mango/Denial always use Anland Wayland)
+        description: Display backend (Arch KDE and KDE mobile/GNOME/Anland Next/Niri/Umbriel/Hyprland/Mango/Denial always use Anland Wayland)
         required: true
         type: choice
         default: x11
@@ -126,7 +128,7 @@ on:
         type: boolean
         default: false
       device_profile:
-        description: Device build profile (empty for generic builds; xring-o3 requires Arch + Niri and a Mali stack bundle)
+        description: Device build profile (empty for generic builds; xring-o3 supports Arch + Niri, Arch + Umbriel and Fedora-45 + KDE, and requires a Mali stack bundle)
         required: false
         type: string
         default: ""

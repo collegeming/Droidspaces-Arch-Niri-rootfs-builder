@@ -188,7 +188,8 @@ jobs:
           fi
 
           # ---------- 设备配置与 Mali 栈 ----------
-          # xring-o3 设备镜像必须是 Arch + niri，且必须提供 Mali 栈离线包；
+          # xring-o3 设备镜像支持 Arch + niri、Arch + umbriel、Fedora-45 + KDE，
+          # 且必须提供 Mali 栈离线包；
           # 缺少离线包时构建仍会成功，但产物没有 GPU 栈，因此在入口直接拒绝。
           ENABLE_MESA_EFFECTIVE="$ENABLE_MESA_INPUT"
           if [ -n "$MALI_STACK_BUNDLE_URL_INPUT" ] && [ -z "$MALI_STACK_BUNDLE_SHA256_INPUT" ]; then
@@ -206,10 +207,10 @@ jobs:
               "device_profile only supports xring-o3 (got: $DEVICE_PROFILE_INPUT)."
             dev_desktop="$(desktop_normalize "$DESKTOP_INPUT")" || dev_desktop="$DESKTOP_INPUT"
             case "$TARGET/$dev_desktop" in
-              Arch/niri|Fedora-45/kde) ;;
+              Arch/niri|Arch/umbriel|Fedora-45/kde) ;;
               *)
-                fail "xring-o3 设备构建只支持 Arch+Niri 或 Fedora-45+KDE（当前：$TARGET/$DESKTOP_INPUT）。" \
-                  "xring-o3 device builds only support Arch+Niri or Fedora-45+KDE (got: $TARGET/$DESKTOP_INPUT)."
+                fail "xring-o3 设备构建只支持 Arch+Niri、Arch+Umbriel 或 Fedora-45+KDE（当前：$TARGET/$DESKTOP_INPUT）。" \
+                  "xring-o3 device builds only support Arch+Niri, Arch+Umbriel or Fedora-45+KDE (got: $TARGET/$DESKTOP_INPUT)."
                 ;;
             esac
             if [ -z "$MALI_STACK_BUNDLE_URL_INPUT" ] || [ -z "$MALI_STACK_BUNDLE_SHA256_INPUT" ]; then
@@ -318,7 +319,7 @@ jobs:
             fi
 
             case "$DESKTOP" in
-              kde-mobile|gnome|anland-next|niri|hyprland|mango|denial)
+              kde-mobile|gnome|anland-next|niri|umbriel|hyprland|mango|denial)
                 DISPLAY_BACKEND="anland-wayland"
                 ;;
             esac

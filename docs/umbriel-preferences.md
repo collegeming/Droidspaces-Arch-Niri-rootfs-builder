@@ -30,7 +30,7 @@ Umbriel 1.1.0 的 include 语义（`docs_user_configuration.md`）：include 先
 - P1 主配置最后应用，`[general] autostart = ["/usr/local/bin/umbriel-nested-shell"]`、`[environment]` 的 llvmpipe 三变量、`[appearance.blur] radius = 3` 不会被用户片段覆盖；
 - 偏好片段缺失（例如 `APPLY_PREFERENCES=false` 构建）时 optional include 被忽略，P1 仍按自带默认启动。
 
-`step_umbriel` 在 `umbriel` 可执行且非 `PREFERENCES_ROOT` 模式的构建环境里会运行 `umbriel config validate -c /usr/local/share/droidspaces/umbriel-p1.toml` 校验最终组合配置；校验失败时回滚受管片段并记警告，以可选 include 缺失的方式保住 P1 的安全默认。`PREFERENCES_VERSION` 同步升到 `2026.12.27`，避免旧 manifest 跳过新步骤。
+`step_umbriel` 在 `umbriel` 可执行且非 `PREFERENCES_ROOT` 模式的构建环境里会运行 `umbriel config validate -c /usr/local/share/droidspaces/umbriel-p1.toml` 校验最终组合配置；校验失败时回滚受管片段并记警告，以可选 include 缺失的方式保住 P1 的安全默认。`PREFERENCES_VERSION` 已升到 `2026.12.30`，避免旧 manifest 跳过新步骤。
 
 ## 已映射
 
@@ -50,13 +50,27 @@ Umbriel 1.1.0 的 include 语义（`docs_user_configuration.md`）：include 先
 | Noctalia 浮窗 | `[[window_rule]] match.app_id = '^(noctalia|dev[.]noctalia[.]Noctalia)$'`、`default_floating = true` | 同时覆盖简短 app_id 与上游示例的 `dev.noctalia.Noctalia`。 |
 | Noctalia 层模糊（bar、notification、dock、panel、attached-panel、osd、desktop-widget） | 两条 `[[layer_rule]]` | 取自上游 `examples/config.toml`：`blur = true`、`blur_ignore_alpha = 0.4`、`blur_popups = true`；面板/通知/停靠/OSD 额外 `blur_optimized = false`。 |
 | P1 全局模糊 | `[appearance.blur] radius = 3`、`enabled = true` | 主配置与片段同值，保持 P1 现状。 |
+| 默认半屏平铺 | `[layout.scrolling] default_extent_fraction = 0.5`、`center_underfull_strip = true`、`center_focused = "never"` | 与设备 niri 版本一致；新终端默认占一半宽度。 |
+| 拖动平铺窗口边缘调整 | `[input] tiled_edge_resize = true` | 设备上已启用；用户可在自己的 TOML 覆盖。 |
+
+## 从 niri 同步到 Umbriel 的其他偏好
+
+以下项目已从设备 `Arch-Niri` 容器同步到 `Arch-Umbriel`，并固化进 builder 资产：
+
+- Noctalia `settings.toml`：顶栏 `network_tx`/`network_rx`；`theme.mode=auto`、`source=wallpaper`、`wallpaper_scheme=m3-content`、`sync_color_scheme=true`；默认壁纸与 `anland-0`、`WL-1`、`ANLAND-1` 输出壁纸；三个输出的锁屏登录框控件。
+- `noctalia/theme-dynamic.toml`：启用 Nyxuri 模板；`nyxuri/templates/` 提供 GTK3、GTK4、niri 焦点环和 palette 四个模板。
+- 默认壁纸 `blue_night_fishbowl.webp`（2,056,128 字节，SHA-256 `0c8c111253bbc75d017dd962fe49750b96609be4746b0c6b02384782538c0168`）。
+- kitty：`themes/noctalia.conf` 由 Noctalia 动态渲染，`kitty.conf` 末尾 include；Frappé 仅保留作回退。
+- GTK4：去掉 `gtk-application-prefer-dark-theme=true`，改由 Noctalia 的 `color-scheme` 驱动；`gtk-4.0/gtk.css` 提供首启样式。
+- 资产中的 `/home/colle` 路径在安装时替换为实际 `$USER_HOME`；`noctalia-location-sync` 继续按公网 IP 更新位置，不把个人城市写入默认值。
+- 只打包默认壁纸；设备上个人收藏的其他壁纸不进入 rootfs，需要时手动复制到 `~/图片/Wallpapers/`。
 
 ## 未迁移（明确不等价）
 
 | 原 niri 偏好 | 现状与原因 |
 | --- | --- |
 | `niri_inject_binds` 的额外快捷键与 niri 内置键位（原 138 条） | **未迁移**。Umbriel `keybinds` 是另一套 action 模型，且定义 `[keybinds]` 会整体替换内置键位表；不把 KDL 行自动翻译，继续使用 Umbriel 内置键位。需要时人工按 Umbriel action 逐条重写。 |
-| 输出 `scale 2`（`OUTPUT_SCALE=2`） | P1 嵌套场景：`umbriel-p1.toml` 主配置写入 `[output."WL-1"] scale = 2.0`，外层 niri `anland-0` 由 `configure_umbriel_outer_config` 固定为 `scale 1`，使 WL-1 获得 3408x2272 模式并以 1704x1136 逻辑尺寸 2x 渲染，外层按 1:1 呈现。原生 Anland 配置 `/etc/umbriel-native-desktop.toml` 的 `[output."ANLAND-1"] scale = 2.0` 在设备实测中于重连后触发 zink `EGL_BAD_ALLOC` 与重连循环，当前保持 `scale = 1.0`，待后续定位。其他输出仍按 `umbriel outputs` 实测后配置；受管 TOML 片段不写输出规则。 |
+| 输出 `scale 2`（`OUTPUT_SCALE=2`） | P1 嵌套场景：`umbriel-p1.toml` 写入 `[output."WL-1"] scale = 2.0`，外层 niri `anland-0` 由 `configure_umbriel_outer_config` 固定为 `scale 1`，使 WL-1 以 1704x1136 逻辑尺寸 2x 渲染。原生 `zc3` 由 `prepare-dmabuf-profile.sh` 生成 `desktop.toml`，`[output."ANLAND-1"] scale = 2.0`，已在设备上通过 31 分 52 秒运行和两次重连验证；受管 TOML 片段不写输出规则。 |
 | `background-color "transparent"` | 未映射；Umbriel 无对应键。 |
 | `window-rule draw-border-with-background false` | 未映射；Umbriel 无对应键。 |
 | shadow `spread 6`、`draw-behind-window false`、活动/非活动双色（`#b6c7e795` / `#00000045`） | 未映射；Umbriel 只有 `enabled/softness/offset_x/offset_y` 与单一 `colors.shadow`。 |
@@ -65,10 +79,10 @@ Umbriel 1.1.0 的 include 语义（`docs_user_configuration.md`）：include 先
 | `debug honor-xdg-activation-with-invalid-serial` | 未映射；Umbriel 的激活规则不同，不改写其默认。 |
 | `spawn-at-startup fcitx5-dbus` 写入 niri KDL | Umbriel 下跳过 KDL 改写；P1 `autostart` 仍只有 `umbriel-nested-shell`，fcitx5 由 `step_fcitx5` 安装的用户服务提供，真实会话中是否可用仍待真机验证。 |
 | `xwayland-satellite` 包装与 niri 输出规则 | 不迁移；Umbriel 自带 `general.xwayland=true` 的 Xwayland。 |
-| `install-material-you-theme.sh` 的 niri 配色 include 与 `niri msg action load-config-file` | 未迁移；仍只服务 niri，Umbriel 主题联动另行处理。 |
+| `install-material-you-theme.sh` 的 niri 配色 include 与 `niri msg action load-config-file` | 已由 Noctalia `theme-dynamic.toml` + `nyxuri/templates/niri-glow-material-you.kdl` 接管；模板同时服务 niri 与 Umbriel 的动态取色。 |
 
 ## 验证状态
 
 - 本地：`bash -n`、`sh -n` 通过；三个 TOML 文件经 Python `tomllib` 解析通过；受管片段 25 个键全部在 v1.1.0 文档键白名单内；按文档语义模拟 include 合并，验证了 P1 的 `autostart` 与 `[environment]` CPU fallback 不被用户层覆盖；mock root 下 `step_umbriel` 的 dry-run、真实写入、重跑保留用户覆盖、niri 跳过均有日志（见 `DroidSpaces/.references/evidence/20261227-umbriel-impl/prefs-toml-verify/`）。
-- 设备：本轮按主 agent 指示未再触碰设备。新生成的 TOML 片段与 P1 组合**尚未**经设备 `/usr/bin/umbriel config validate` 实测；修改前对设备现有 P1 配置的只读校验结果为 `valid: true`。上线前应在候选构建或设备 `/tmp` 对候选文件补做一次 `umbriel config validate -c <候选 P1 配置>`。
+- 设备：P1 组合已通过设备 `umbriel config validate`；原生 `zc3` 的 `desktop.toml` 通过 `umbriel config validate --json`，并在真机验收中验证半屏 836×1080、2x 缩放与 DMA-BUF。新增的 Noctalia/kitty/GTK4 资产来自设备 `Arch-Niri` → `Arch-Umbriel` 的实际同步文件，默认壁纸 SHA-256 已核对。
 - 本地合并模拟与键白名单不是 Umbriel 校验器；以 `umbriel config validate` 为准。

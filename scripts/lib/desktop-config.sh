@@ -50,7 +50,7 @@ display_backend_label() {
 
 target_is_known() {
     case "${1:-}" in
-        Debian-13|Ubuntu-24|Ubuntu-25|Ubuntu-26|Fedora-43|Fedora-44|Arch) return 0 ;;
+        Debian-13|Ubuntu-24|Ubuntu-25|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -59,9 +59,12 @@ desktop_target_supported() {
     local target="${1:-}"
     local desktop="${2:-}"
 
-    # XRING-O3 Mali：Arch + niri 是已验证桌面；Arch + umbriel 是候选验证 rootfs。
+    # XRING-O3 Mali：Arch + niri、Arch + umbriel、Fedora-45 + KDE。
     target_is_known "$target" || return 1
-    [[ "$target" == Arch && ( "$desktop" == niri || "$desktop" == umbriel ) ]]
+    case "$target/$desktop" in
+        Arch/niri|Arch/umbriel|Fedora-45/kde) return 0 ;;
+        *) return 1 ;;
+    esac
 }
 
 desktop_backend_supported() {
@@ -81,6 +84,9 @@ desktop_wayland_targets_json() {
         umbriel)
             printf '%s\n' '["Arch"]'
             ;;
+        kde)
+            printf '%s\n' '["Fedora-45"]'
+            ;;
         *) return 1 ;;
     esac
 }
@@ -91,6 +97,7 @@ anland_archive_target() {
         Ubuntu-26) printf '%s\n' ubuntu2604 ;;
         Fedora-43) printf '%s\n' Fedora43 ;;
         Fedora-44) printf '%s\n' Fedora44 ;;
+        Fedora-45) printf '%s\n' Fedora45 ;;
         Arch) printf '%s\n' Arch ;;
         *) return 1 ;;
     esac

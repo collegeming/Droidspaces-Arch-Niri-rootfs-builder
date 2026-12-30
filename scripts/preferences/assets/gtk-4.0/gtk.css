@@ -1,2 +1,1068 @@
-/* GTK4 没有 GTK_THEME 的等价物，用 color-scheme 声明暗色。 */
-:root { color-scheme: dark; }
+/*
+ * GTK4 Material You 主题模板
+ * 移植自 HyprYou gtk4.scss，SCSS 已展平为纯 CSS + Noctalia Jinja2 模板。
+ * 转换规则与维护指南见 notes/gtk-material-you-port.md
+ *
+ * 由 Noctalia 在壁纸/明暗切换时渲染到 ~/.config/gtk-4.0/gtk.css
+ *
+ * 所有 M3 配色与 widget 规则包在 @media (prefers-color-scheme: dark/light)
+ * 两个块中，让 GTK4/libadwaita 应用在 portal color-scheme 切换时即时跟随，
+ * 无需重启。libadwaita 自身的 libadwaita.css 也采用相同结构。
+ */
+
+/* --- 语义色（模式无关，不应跟随壁纸） --- */
+@define-color warning_color                    #FDD633;
+@define-color success_color                    #81C995;
+@define-color success_bg_color           #C5E1A5;
+@define-color success_fg_color           #33691E;
+@define-color warning_bg_color           #FFE082;
+@define-color warning_fg_color           #E65100;
+@define-color headerbar_shade_color      rgba(0, 0, 0, 0.09);
+@define-color card_shade_color           rgba(0, 0, 0, 0.09);
+@define-color shade_color                rgba(0, 0, 0, 0.36);
+@define-color scrollbar_outline_color    rgba(0, 0, 0, 0.5);
+
+/* --- GTK3 legacy named colors（GTK4 不读，留外无害，供 GTK3 兼容） --- */
+@define-color theme_fg_color                   #e1e2eb;
+@define-color theme_text_color                 #e1e2eb;
+@define-color theme_bg_color                   #111319;
+@define-color theme_base_color                 #111319;
+@define-color theme_selected_bg_color          #aec6ff;
+@define-color theme_selected_fg_color          #002e6b;
+@define-color insensitive_bg_color             #111319;
+@define-color insensitive_fg_color             rgba(225,226,235, 0.5);
+@define-color insensitive_base_color           #1d1f26;
+@define-color theme_unfocused_fg_color         #e1e2eb;
+@define-color theme_unfocused_text_color       #c2c6d5;
+@define-color theme_unfocused_bg_color         #111319;
+@define-color theme_unfocused_base_color       #111319;
+@define-color theme_unfocused_selected_bg_color #b4c6f3;
+@define-color theme_unfocused_selected_fg_color #1d3054;
+@define-color unfocused_insensitive_color      rgba(225,226,235, 0.5);
+@define-color borders                          rgba(140,144,158, 0.12);
+@define-color unfocused_borders                rgba(140,144,158, 0.12);
+@define-color error_color                      #ffb4ab;
+@define-color wm_title                         #e1e2eb;
+@define-color wm_unfocused_title               rgba(194,198,213, 0.7);
+@define-color wm_highlight                     rgba(194,198,213, 0.1);
+@define-color wm_bg                            #111319;
+@define-color wm_unfocused_bg                  #111319;
+@define-color wm_button_close_icon             #111319;
+@define-color wm_button_close_hover_bg         #b4c6f3;
+@define-color wm_button_close_active_bg        #8c909e;
+@define-color content_view_bg                  #111319;
+@define-color placeholder_text_color           #e1e2eb;
+@define-color text_view_bg                     #191b22;
+
+/* --- M3 调色板参照色（模式无关） --- */
+@define-color STRAWBERRY_100             #FF9262;
+@define-color STRAWBERRY_300             #FF793E;
+@define-color STRAWBERRY_500             #F15D22;
+@define-color STRAWBERRY_700             #CF3B00;
+@define-color STRAWBERRY_900             #AC1800;
+@define-color ORANGE_100                 #FFDB91;
+@define-color ORANGE_300                 #FFCA40;
+@define-color ORANGE_500                 #FAA41A;
+@define-color ORANGE_700                 #DE8800;
+@define-color ORANGE_900                 #C26C00;
+@define-color BANANA_100                 #FFFFA8;
+@define-color BANANA_300                 #FFFA7D;
+@define-color BANANA_500                 #FFCE51;
+@define-color BANANA_700                 #D1A023;
+@define-color BANANA_900                 #A27100;
+@define-color LIME_100                   #A2F3BE;
+@define-color LIME_300                   #8ADBA6;
+@define-color LIME_500                   #73C48F;
+@define-color LIME_700                   #479863;
+@define-color LIME_900                   #1C6D38;
+@define-color BLUEBERRY_100              #94A6FF;
+@define-color BLUEBERRY_300              #6A7CE0;
+@define-color BLUEBERRY_500              #3F51B5;
+@define-color BLUEBERRY_700              #213397;
+@define-color BLUEBERRY_900              #031579;
+@define-color GRAPE_100                  #D25DE6;
+@define-color GRAPE_300                  #B84ACB;
+@define-color GRAPE_500                  #9C27B0;
+@define-color GRAPE_700                  #830E97;
+@define-color GRAPE_900                  #6A007E;
+@define-color COCOA_100                  #9F9792;
+@define-color COCOA_300                  #7B736E;
+@define-color COCOA_500                  #574F4A;
+@define-color COCOA_700                  #463E39;
+@define-color COCOA_900                  #342C27;
+@define-color SILVER_100                 #EEE;
+@define-color SILVER_300                 #CCC;
+@define-color SILVER_500                 #AAA;
+@define-color SILVER_700                 #888;
+@define-color SILVER_900                 #666;
+@define-color SLATE_100                  #888;
+@define-color SLATE_300                  #666;
+@define-color SLATE_500                  #444;
+@define-color SLATE_700                  #222;
+@define-color SLATE_900                  #111;
+@define-color BLACK_100                  #474341;
+@define-color BLACK_300                  #403C3A;
+@define-color BLACK_500                  #393634;
+@define-color BLACK_700                  #33302F;
+@define-color BLACK_900                  #2B2928;
+
+/* --- windowcontrols 图标内圆去除（模式无关） ---
+ * GtkButton 在子部件是图标时自动加 .image-button（gtkbutton.c:
+ * update_style_classes_from_child_type），GtkWindowControls 的
+ * minimize/maximize/close 按钮塞了 GtkImage、不带 .flat → 自动获得 .image-button。
+ * 于是我们的 .image-button 规则给按钮 secondary_container 底色 + 100% 圆角
+ * = 大圆（这是要保留的 M3 image-button 外观）；但 libadwaita 又给
+ * windowcontrols > button > image 加了 background-color + border-radius:100%
+ * = 图标内的小圆 → 大圆套小圆 = 同心圆。这里只清掉 image 的内圆（底色 +
+ * 圆角），保留按钮大圆，让窗口按钮和其它 image-button 一致。user CSS
+ * (USER=800) 压过 libadwaita (THEME)，一条 base 规则即覆盖其 :hover/:active
+ * 内圆；不动 image 的 padding（libadwaita 的 4px），图标仍在圆心。
+ */
+windowcontrols > button > image {
+    background: none;
+    border-radius: 0;
+}
+
+/* ============================================================ */
+/*  Dark mode — M3 配色 + widget 规则                            */
+/* ============================================================ */
+@media (prefers-color-scheme: dark) {
+
+/* --- libadwaita named colors → M3 (dark) --- */
+@define-color accent_bg_color            #aec6ff;
+@define-color accent_fg_color            #002e6b;
+@define-color accent_color               #aec6ff;
+@define-color destructive_bg_color       #ffb4ab;
+@define-color destructive_fg_color       #690005;
+@define-color destructive_color          #ffb4ab;
+@define-color error_bg_color             #ffb4ab;
+@define-color error_fg_color             #690005;
+@define-color window_bg_color            #111319;
+@define-color window_fg_color            #e1e2eb;
+@define-color view_bg_color              #111319;
+@define-color view_fg_color              #e1e2eb;
+@define-color headerbar_bg_color         color-mix(in srgb, #1d1f26 50%, #111319);
+@define-color headerbar_fg_color         #a3b5e1;
+@define-color headerbar_border_color     #35466c;
+@define-color headerbar_backdrop_color   @headerbar_bg_color;
+@define-color card_bg_color              #0c0e14;
+@define-color card_fg_color              #a3b5e1;
+@define-color dialog_bg_color            #1d1f26;
+@define-color dialog_fg_color            #a3b5e1;
+@define-color popover_bg_color           #1d1f26;
+@define-color popover_fg_color           #a3b5e1;
+@define-color thumbnail_bg_color         #111319;
+@define-color thumbnail_fg_color         #e1e2eb;
+@define-color sidebar_bg_color           #111319;
+@define-color sidebar_fg_color           #e1e2eb;
+@define-color sidebar_border_color       #111319;
+@define-color sidebar_backdrop_color     #111319;
+
+/* --- Widget rules (dark) --- */
+
+window {
+    --accent-bg-color: @accent_bg_color;
+    --success-color: @success_color;
+}
+
+* {
+    transition: all 0.25s ease-in;
+    transition-property: background, color, background-color, border-color, outline-color;
+}
+
+.navigation-sidebar {
+    background-color: #111319;
+}
+
+.navigation-sidebar row {
+    border-radius: 100px;
+}
+
+.navigation-sidebar label {
+    color: #8c909e;
+}
+
+.navigation-sidebar row:selected {
+    background-color: #35466c;
+}
+
+.navigation-sidebar row:selected label {
+    color: #a3b5e1;
+    background-color: transparent;
+}
+
+.navigation-sidebar row:active {
+    background-color: #35466c;
+    background-color: color-mix(in srgb, #35466c 90%, #a3b5e1);
+}
+
+.navigation-sidebar row:active label {
+    color: #a3b5e1;
+    background-color: transparent;
+}
+
+label {
+    color: #e1e2eb;
+}
+
+tooltip {
+    background-color: #1d1f26;
+    color: #e1e2eb;
+    border-radius: 11px;
+    border: 0px solid;
+}
+
+menu * {
+    border-radius: 0px;
+}
+
+menu separator {
+    color: #8c909e;
+}
+
+menu {
+    padding: 8px 0px 8px 0px;
+    background: #1d1f26;
+}
+
+separator {
+    color: #8c909e;
+    margin-right: 0px;
+    margin-left: 0px;
+    margin-top: 8px;
+    margin-bottom: 8px;
+    padding: 0px;
+}
+
+button:not(.combo),
+entry:not(.combo) {
+    border-radius: 100px;
+    outline: none;
+}
+
+button.text-button {
+    background-color: #1d1f26;
+    color: #e1e2eb;
+}
+
+button.text-button.flat {
+    background-color: transparent;
+}
+
+button.text-button:hover {
+    background-color: rgba(194,198,213, 0.1);
+}
+
+button.text-button:disabled {
+    opacity: 1;
+    filter: none;
+    background-color: rgba(29,31,38, 0.38);
+}
+
+button.text-button:disabled,
+button.text-button:disabled label {
+    color: rgba(225,226,235, 0.38);
+}
+
+button.text-button.link,
+button.text-button.link label {
+    color: #aec6ff;
+}
+
+button.text-button.link:disabled,
+button.text-button.link:disabled label {
+    color: rgba(225,226,235, 0.38);
+}
+
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button {
+    background-color: #35466c;
+    color: #a3b5e1;
+    margin-top: 2px;
+    margin-bottom: 2px;
+    transition: all 0.2s ease-in-out;
+    transition-property: background, background-color;
+    border-radius: 100%;
+}
+
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button:hover {
+    background-color: #35466c;
+    background-color: color-mix(in srgb, #35466c 95%, #a3b5e1);
+    box-shadow: 0px 3px 3px -2px rgba(0, 0, 0, 0.2);
+}
+
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button:active {
+    background-color: #35466c;
+    background-color: color-mix(in srgb, #35466c 90%, #a3b5e1);
+    box-shadow: none;
+}
+
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button:checked {
+    background-color: #35466c;
+    background-color: color-mix(in srgb, #35466c 90%, #a3b5e1);
+    box-shadow: none;
+}
+
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button label,
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button .icon,
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button image {
+    color: #a3b5e1;
+    transition: all 0.2s ease-in-out;
+    transition-property: color;
+}
+
+scale trough {
+    background-color: #35466c;
+}
+
+scale highlight {
+    background-color: #aec6ff;
+}
+
+scale.marks-after slider,
+scale.marks-before slider {
+    transform: none;
+}
+
+scale.horizontal trough {
+    min-height: 0.188rem;
+}
+
+scale.horizontal slider {
+    min-height: 1.5rem;
+    min-width: 0.5rem;
+    margin: 0;
+    margin-top: -0.75rem;
+    margin-bottom: -0.75rem;
+    border-radius: 0.75rem;
+    background-color: #aec6ff;
+}
+
+scale.vertical trough {
+    min-width: 0.188rem;
+}
+
+scale.vertical slider {
+    min-width: 1.5rem;
+    min-height: 0.5rem;
+    margin: 0;
+    margin-left: -0.75rem;
+    margin-right: -0.75rem;
+    border-radius: 0.75rem;
+    background-color: #aec6ff;
+}
+
+switch {
+    border: 2px solid;
+    border-radius: 100px;
+    border-color: #8c909e;
+    background-color: #32353b;
+}
+
+switch slider {
+    border-radius: 100px;
+    background-color: #8c909e;
+}
+
+switch:disabled {
+    background-color: #32353b;
+    border-color: #e1e2eb;
+}
+
+switch:disabled slider {
+    background-color: #e1e2eb;
+}
+
+switch:hover {
+    background-color: #32353b;
+    background-color: color-mix(in srgb, #32353b 92%, #e1e2eb);
+}
+
+switch:hover slider {
+    background-color: #c2c6d5;
+}
+
+switch:active {
+    background-color: #32353b;
+    background-color: color-mix(in srgb, #32353b 92%, #e1e2eb);
+}
+
+switch:active slider {
+    background-color: #c2c6d5;
+}
+
+switch:checked {
+    background-color: #aec6ff;
+    border-color: #aec6ff;
+}
+
+switch:checked slider {
+    background-color: #002e6b;
+}
+
+switch:checked:disabled {
+    background-color: #e1e2eb;
+    border-color: #e1e2eb;
+}
+
+switch:checked:disabled slider {
+    background-color: #111319;
+}
+
+switch:checked:hover {
+    background-color: #aec6ff;
+    border-color: #aec6ff;
+}
+
+switch:checked:hover slider {
+    background-color: #356ed2;
+}
+
+switch:checked:active {
+    background-color: #aec6ff;
+    border-color: #aec6ff;
+}
+
+switch:checked:active slider {
+    background-color: #356ed2;
+    border-color: #356ed2;
+}
+
+radio {
+    color: #c2c6d5;
+    background-color: transparent;
+    border: 2px solid;
+    border-color: #c2c6d5;
+    opacity: 1;
+    padding: 1px;
+}
+
+radio:hover {
+    background-color: rgba(225,226,235, 0.08);
+}
+
+radio:active {
+    background-color: rgba(225,226,235, 0.1);
+}
+
+radio:disabled {
+    color: #e1e2eb;
+    border-color: #e1e2eb;
+    background-color: transparent;
+    opacity: 0.38;
+}
+
+radio:checked {
+    color: #aec6ff;
+    border-color: #aec6ff;
+}
+
+radio:checked:hover {
+    background-color: rgba(174,198,255, 0.08);
+}
+
+radio:checked:active {
+    background-color: rgba(174,198,255, 0.1);
+}
+
+radio:checked:disabled {
+    color: #111319;
+    border-color: #e1e2eb;
+    background-color: #e1e2eb;
+    opacity: 0.38;
+}
+
+radio:indeterminate {
+    color: #aec6ff;
+    border-color: #aec6ff;
+}
+
+radio:indeterminate:hover {
+    background-color: rgba(174,198,255, 0.08);
+}
+
+radio:indeterminate:active {
+    background-color: rgba(174,198,255, 0.1);
+}
+
+radio:indeterminate:disabled {
+    color: #111319;
+    border-color: #e1e2eb;
+    background-color: #e1e2eb;
+    opacity: 0.38;
+}
+
+check {
+    color: #e1e2eb;
+    background-color: transparent;
+    border: 2px solid;
+    border-color: #c2c6d5;
+    opacity: 1;
+    padding: 1px;
+}
+
+check:hover {
+    background-color: rgba(225,226,235, 0.08);
+}
+
+check:active {
+    background-color: rgba(225,226,235, 0.08);
+}
+
+check:disabled {
+    color: #e1e2eb;
+    border-color: #e1e2eb;
+    opacity: 0.38;
+}
+
+check:checked {
+    background-color: #aec6ff;
+    border-color: transparent;
+    color: #002e6b;
+}
+
+check:checked:hover {
+    background-color: #aec6ff;
+}
+
+check:checked:active {
+    background-color: #aec6ff;
+}
+
+check:checked:disabled {
+    background-color: #e1e2eb;
+    border-color: transparent;
+    color: #111319;
+    opacity: 0.38;
+}
+
+check:indeterminate {
+    background-color: #aec6ff;
+    border-color: transparent;
+    color: #002e6b;
+}
+
+check:indeterminate:hover {
+    background-color: #aec6ff;
+}
+
+check:indeterminate:active {
+    background-color: #aec6ff;
+}
+
+check:indeterminate:disabled {
+    background-color: #e1e2eb;
+    border-color: transparent;
+    color: #111319;
+    opacity: 0.38;
+}
+
+progressbar.horizontal trough,
+progressbar.horizontal progress,
+progressbar.horizontal {
+    min-height: 6px;
+}
+
+progressbar.vertical trough,
+progressbar.vertical progress,
+progressbar.vertical {
+    min-width: 6px;
+}
+
+progressbar trough {
+    background-color: #35466c;
+}
+
+progressbar progress {
+    background-color: #aec6ff;
+}
+
+levelbar.horizontal block {
+    min-height: 6px;
+}
+
+levelbar.vertical block {
+    min-width: 6px;
+}
+
+levelbar block.empty {
+    background-color: #35466c;
+}
+
+spinbutton button.down,
+spinbutton button.up {
+    border-radius: 0;
+}
+
+} /* end @media dark */
+
+/* ============================================================ */
+/*  Light mode — M3 配色 + widget 规则                           */
+/* ============================================================ */
+@media (prefers-color-scheme: light) {
+
+/* --- libadwaita named colors → M3 (light) --- */
+@define-color accent_bg_color            #0a54b8;
+@define-color accent_fg_color            #ffffff;
+@define-color accent_color               #0a54b8;
+@define-color destructive_bg_color       #ba1a1a;
+@define-color destructive_fg_color       #ffffff;
+@define-color destructive_color          #ba1a1a;
+@define-color error_bg_color             #ba1a1a;
+@define-color error_fg_color             #ffffff;
+@define-color window_bg_color            #faf9ff;
+@define-color window_fg_color            #191b22;
+@define-color view_bg_color              #faf9ff;
+@define-color view_fg_color              #191b22;
+@define-color headerbar_bg_color         color-mix(in srgb, #ededf6 50%, #faf9ff);
+@define-color headerbar_fg_color         #485980;
+@define-color headerbar_border_color     #bfd1ff;
+@define-color headerbar_backdrop_color   @headerbar_bg_color;
+@define-color card_bg_color              #ffffff;
+@define-color card_fg_color              #485980;
+@define-color dialog_bg_color            #ededf6;
+@define-color dialog_fg_color            #485980;
+@define-color popover_bg_color           #ededf6;
+@define-color popover_fg_color           #485980;
+@define-color thumbnail_bg_color         #faf9ff;
+@define-color thumbnail_fg_color         #191b22;
+@define-color sidebar_bg_color           #faf9ff;
+@define-color sidebar_fg_color           #191b22;
+@define-color sidebar_border_color       #faf9ff;
+@define-color sidebar_backdrop_color     #faf9ff;
+
+/* --- Widget rules (light) --- */
+
+window {
+    --accent-bg-color: @accent_bg_color;
+    --success-color: @success_color;
+}
+
+* {
+    transition: all 0.25s ease-in;
+    transition-property: background, color, background-color, border-color, outline-color;
+}
+
+.navigation-sidebar {
+    background-color: #faf9ff;
+}
+
+.navigation-sidebar row {
+    border-radius: 100px;
+}
+
+.navigation-sidebar label {
+    color: #737784;
+}
+
+.navigation-sidebar row:selected {
+    background-color: #bfd1ff;
+}
+
+.navigation-sidebar row:selected label {
+    color: #485980;
+    background-color: transparent;
+}
+
+.navigation-sidebar row:active {
+    background-color: #bfd1ff;
+    background-color: color-mix(in srgb, #bfd1ff 90%, #485980);
+}
+
+.navigation-sidebar row:active label {
+    color: #485980;
+    background-color: transparent;
+}
+
+label {
+    color: #191b22;
+}
+
+tooltip {
+    background-color: #ededf6;
+    color: #191b22;
+    border-radius: 11px;
+    border: 0px solid;
+}
+
+menu * {
+    border-radius: 0px;
+}
+
+menu separator {
+    color: #737784;
+}
+
+menu {
+    padding: 8px 0px 8px 0px;
+    background: #ededf6;
+}
+
+separator {
+    color: #737784;
+    margin-right: 0px;
+    margin-left: 0px;
+    margin-top: 8px;
+    margin-bottom: 8px;
+    padding: 0px;
+}
+
+button:not(.combo),
+entry:not(.combo) {
+    border-radius: 100px;
+    outline: none;
+}
+
+button.text-button {
+    background-color: #ededf6;
+    color: #191b22;
+}
+
+button.text-button.flat {
+    background-color: transparent;
+}
+
+button.text-button:hover {
+    background-color: rgba(66,71,83, 0.1);
+}
+
+button.text-button:disabled {
+    opacity: 1;
+    filter: none;
+    background-color: rgba(237,237,246, 0.38);
+}
+
+button.text-button:disabled,
+button.text-button:disabled label {
+    color: rgba(25,27,34, 0.38);
+}
+
+button.text-button.link,
+button.text-button.link label {
+    color: #0a54b8;
+}
+
+button.text-button.link:disabled,
+button.text-button.link:disabled label {
+    color: rgba(25,27,34, 0.38);
+}
+
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button {
+    background-color: #bfd1ff;
+    color: #485980;
+    margin-top: 2px;
+    margin-bottom: 2px;
+    transition: all 0.2s ease-in-out;
+    transition-property: background, background-color;
+    border-radius: 100%;
+}
+
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button:hover {
+    background-color: #bfd1ff;
+    background-color: color-mix(in srgb, #bfd1ff 95%, #485980);
+    box-shadow: 0px 3px 3px -2px rgba(0, 0, 0, 0.2);
+}
+
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button:active {
+    background-color: #bfd1ff;
+    background-color: color-mix(in srgb, #bfd1ff 90%, #485980);
+    box-shadow: none;
+}
+
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button:checked {
+    background-color: #bfd1ff;
+    background-color: color-mix(in srgb, #bfd1ff 90%, #485980);
+    box-shadow: none;
+}
+
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button label,
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button .icon,
+:not(spinbutton) button:not(.flat):not(.up):not(.down).image-button image {
+    color: #485980;
+    transition: all 0.2s ease-in-out;
+    transition-property: color;
+}
+
+scale trough {
+    background-color: #bfd1ff;
+}
+
+scale highlight {
+    background-color: #0a54b8;
+}
+
+scale.marks-after slider,
+scale.marks-before slider {
+    transform: none;
+}
+
+scale.horizontal trough {
+    min-height: 0.188rem;
+}
+
+scale.horizontal slider {
+    min-height: 1.5rem;
+    min-width: 0.5rem;
+    margin: 0;
+    margin-top: -0.75rem;
+    margin-bottom: -0.75rem;
+    border-radius: 0.75rem;
+    background-color: #0a54b8;
+}
+
+scale.vertical trough {
+    min-width: 0.188rem;
+}
+
+scale.vertical slider {
+    min-width: 1.5rem;
+    min-height: 0.5rem;
+    margin: 0;
+    margin-left: -0.75rem;
+    margin-right: -0.75rem;
+    border-radius: 0.75rem;
+    background-color: #0a54b8;
+}
+
+switch {
+    border: 2px solid;
+    border-radius: 100px;
+    border-color: #737784;
+    background-color: #e1e2eb;
+}
+
+switch slider {
+    border-radius: 100px;
+    background-color: #737784;
+}
+
+switch:disabled {
+    background-color: #e1e2eb;
+    border-color: #191b22;
+}
+
+switch:disabled slider {
+    background-color: #191b22;
+}
+
+switch:hover {
+    background-color: #e1e2eb;
+    background-color: color-mix(in srgb, #e1e2eb 92%, #191b22);
+}
+
+switch:hover slider {
+    background-color: #424753;
+}
+
+switch:active {
+    background-color: #e1e2eb;
+    background-color: color-mix(in srgb, #e1e2eb 92%, #191b22);
+}
+
+switch:active slider {
+    background-color: #424753;
+}
+
+switch:checked {
+    background-color: #0a54b8;
+    border-color: #0a54b8;
+}
+
+switch:checked slider {
+    background-color: #ffffff;
+}
+
+switch:checked:disabled {
+    background-color: #191b22;
+    border-color: #191b22;
+}
+
+switch:checked:disabled slider {
+    background-color: #faf9ff;
+}
+
+switch:checked:hover {
+    background-color: #0a54b8;
+    border-color: #0a54b8;
+}
+
+switch:checked:hover slider {
+    background-color: #356ed2;
+}
+
+switch:checked:active {
+    background-color: #0a54b8;
+    border-color: #0a54b8;
+}
+
+switch:checked:active slider {
+    background-color: #356ed2;
+    border-color: #356ed2;
+}
+
+radio {
+    color: #424753;
+    background-color: transparent;
+    border: 2px solid;
+    border-color: #424753;
+    opacity: 1;
+    padding: 1px;
+}
+
+radio:hover {
+    background-color: rgba(25,27,34, 0.08);
+}
+
+radio:active {
+    background-color: rgba(25,27,34, 0.1);
+}
+
+radio:disabled {
+    color: #191b22;
+    border-color: #191b22;
+    background-color: transparent;
+    opacity: 0.38;
+}
+
+radio:checked {
+    color: #0a54b8;
+    border-color: #0a54b8;
+}
+
+radio:checked:hover {
+    background-color: rgba(10,84,184, 0.08);
+}
+
+radio:checked:active {
+    background-color: rgba(10,84,184, 0.1);
+}
+
+radio:checked:disabled {
+    color: #faf9ff;
+    border-color: #191b22;
+    background-color: #191b22;
+    opacity: 0.38;
+}
+
+radio:indeterminate {
+    color: #0a54b8;
+    border-color: #0a54b8;
+}
+
+radio:indeterminate:hover {
+    background-color: rgba(10,84,184, 0.08);
+}
+
+radio:indeterminate:active {
+    background-color: rgba(10,84,184, 0.1);
+}
+
+radio:indeterminate:disabled {
+    color: #faf9ff;
+    border-color: #191b22;
+    background-color: #191b22;
+    opacity: 0.38;
+}
+
+check {
+    color: #191b22;
+    background-color: transparent;
+    border: 2px solid;
+    border-color: #424753;
+    opacity: 1;
+    padding: 1px;
+}
+
+check:hover {
+    background-color: rgba(25,27,34, 0.08);
+}
+
+check:active {
+    background-color: rgba(25,27,34, 0.08);
+}
+
+check:disabled {
+    color: #191b22;
+    border-color: #191b22;
+    opacity: 0.38;
+}
+
+check:checked {
+    background-color: #0a54b8;
+    border-color: transparent;
+    color: #ffffff;
+}
+
+check:checked:hover {
+    background-color: #0a54b8;
+}
+
+check:checked:active {
+    background-color: #0a54b8;
+}
+
+check:checked:disabled {
+    background-color: #191b22;
+    border-color: transparent;
+    color: #faf9ff;
+    opacity: 0.38;
+}
+
+check:indeterminate {
+    background-color: #0a54b8;
+    border-color: transparent;
+    color: #ffffff;
+}
+
+check:indeterminate:hover {
+    background-color: #0a54b8;
+}
+
+check:indeterminate:active {
+    background-color: #0a54b8;
+}
+
+check:indeterminate:disabled {
+    background-color: #191b22;
+    border-color: transparent;
+    color: #faf9ff;
+    opacity: 0.38;
+}
+
+progressbar.horizontal trough,
+progressbar.horizontal progress,
+progressbar.horizontal {
+    min-height: 6px;
+}
+
+progressbar.vertical trough,
+progressbar.vertical progress,
+progressbar.vertical {
+    min-width: 6px;
+}
+
+progressbar trough {
+    background-color: #bfd1ff;
+}
+
+progressbar progress {
+    background-color: #0a54b8;
+}
+
+levelbar.horizontal block {
+    min-height: 6px;
+}
+
+levelbar.vertical block {
+    min-width: 6px;
+}
+
+levelbar block.empty {
+    background-color: #bfd1ff;
+}
+
+spinbutton button.down,
+spinbutton button.up {
+    border-radius: 0;
+}
+
+} /* end @media light */
