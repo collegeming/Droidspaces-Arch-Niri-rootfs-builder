@@ -9,6 +9,7 @@ end = [
     "clipboard",
     "status",
     "wallpaper",
+    "bar",
     "notifications",
     "bluetooth",
     "volume",
@@ -122,7 +123,7 @@ widget_order = [ "lockscreen-login-box@anland-0", "lockscreen-login-box@WL-1", "
         show_weather = true
 
 [plugins]
-enabled = [ "collegeming/mali-gpu" ]
+enabled = [ "collegeming/mali-gpu", "noctalia/umbriel-companion" ]
 
 [plugin_settings."collegeming/mali-gpu"]
 budget_placement = "attached"
@@ -164,6 +165,9 @@ path = "/home/colle/图片/Wallpapers/fuji_evening.webp"
 
 [widget.clock]
 format = "{:%H:%M:%S}"
+
+[widget.bar]
+type = "noctalia/umbriel-companion:bar"
 
 [widget.media]
 hide_when_no_media = true

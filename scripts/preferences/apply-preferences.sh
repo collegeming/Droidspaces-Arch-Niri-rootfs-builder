@@ -24,7 +24,7 @@
 set -eu
 umask 022
 
-PREFERENCES_VERSION=2026.12.30
+PREFERENCES_VERSION=2026.12.31
 
 PROFILE=${PREFERENCES_PROFILE:-arch-niri-noctalia}
 FONT_SIZE=${PREFERENCES_FONT_SIZE:-12.0}
@@ -1882,6 +1882,25 @@ step_noctalia() {
             log "installed Noctalia plugin: $noct_plugin_dst"
         else
             warn "无法安装 Noctalia 插件：$noct_plugin_src"
+        fi
+    fi
+
+    # Noctalia 官方 Umbriel Companion 插件（v1.4.1，MIT，plugin API 54）。
+    # 上游是 official source；这里把完整目录固化进本地插件目录，按 Noctalia
+    # 文档的 $XDG_DATA_HOME/noctalia/plugins/<name>/ 方式离线加载，不依赖首次
+    # 启动访问 GitHub。插件的 bar 入口显示当前 Umbriel 布局/子映射，面板可切布局。
+    noct_comp_src=$ASSETS_DIR/noctalia/plugins/umbriel-companion
+    noct_comp_dst=$USER_HOME/.local/share/noctalia/plugins/umbriel-companion
+    if [ -d "$noct_comp_src" ]; then
+        if [ "$DRY_RUN" = true ]; then
+            log "dry-run: would install Noctalia plugin to $noct_comp_dst"
+        elif mkdir -p "$ROOT$USER_HOME/.local/share/noctalia/plugins" && \
+            rm -rf "$ROOT$noct_comp_dst" && \
+            cp -a "$noct_comp_src" "$ROOT$noct_comp_dst"; then
+            chown -R "$USER_UID:$USER_GID" "$ROOT$noct_comp_dst" 2>/dev/null || true
+            log "installed Noctalia plugin: $noct_comp_dst"
+        else
+            warn "无法安装 Noctalia 插件：$noct_comp_src"
         fi
     fi
 
