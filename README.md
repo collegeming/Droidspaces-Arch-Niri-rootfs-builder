@@ -198,7 +198,7 @@ tiled_edge_resize = true
 - **P1 嵌套**：内层当前使用 llvmpipe 软件呈现，外层 niri 只做传输；这是可回退路径，不是零拷贝实现。
 - **Anland 本体**：设备上安装的是上游 5.24；新增的是 wlroots Anland 后端和 Umbriel/MaliBridge 补丁。未修改 Anland 源码，也没有向 Anland 上游提交 PR。
 - **GPU 硬约束**：不要创建 `renderD128`；不要覆盖系统 Mesa 或执行全局 `ldconfig`；Chromium/Electron/Xwayland 使用发行版 Mesa + 适配 ICD；WebKit 走 `libdrmfake`；容器无 userns，Electron 依赖 SUID helper 或 `--no-sandbox`；单客户端 MaliBridge 预算默认 2048 MB，避免在 live 会话运行整屏 WebKit 动画。
-- **Fedora KDE**：使用发行版 Mesa + zink + format ICD；`KWIN_RENDER_NODES=/dev/dri/card0`；KWin 由固定滚动 Release 安装，升级需重建。首次三系统工作流会重新构建验证 Fedora KDE 路径。
+- **Fedora KDE**：使用发行版 Mesa + zink + format ICD；`KWIN_RENDER_NODES=/dev/dri/card0`；KWin 由版本化 Release `anland-kde-packages-20261230`（KWin 6.8.4，Anland 5.24）安装，升级需重建。三系统工作流 52756231113 已成功构建三套 rootfs 与原生 stage/ICD，并发布 Release `xring-o3-20261230`。
 - **通用边界**：应用窗口 DMA-BUF 到合成器已取证，但不宣称合成器直接 scanout；启动时仍有 `Failed to pick primary buffer format` 诊断后正常出图；部分应用有辅助 SHM；长时间多任务负载需继续观察；容器内没有 renderD，XWayland 通过 card0 兼容路径使用 GPU。
 
 ## 7. 关联项目
