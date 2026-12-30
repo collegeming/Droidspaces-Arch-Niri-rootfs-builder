@@ -28,8 +28,9 @@ ARG ANLAND_PACKAGE_REVISION=unknown
 # Mark Shot 0.2.0-preview.7 的 Fedora aarch64 RPM（GitHub Release）。
 # 主程序与录屏/GIF 媒体库都要求 GLIBC_2.44，Fedora 45 满足；Arch 侧使用
 # 同版本的 native pacman 包，不能拿这个 RPM 直接跑在 Arch 上。
-ARG MARK_SHOT_RPM_URL=https://github.com/jswysnemc/mark-shot/releases/download/native-v0.2.0-preview.7/mark-shot-0.2.0.preview.7-1.fc45.aarch64.rpm
-ARG MARK_SHOT_RPM_SHA256=8baf14ebe752ddd81639443d6c5168a57683ca06b52e8a29da9a1734de16d4f5
+# 上游当前最新稳定版只提供 fc43 的 aarch64 RPM；预览版 fc45 资产已删除。
+ARG MARK_SHOT_RPM_URL=https://github.com/jswysnemc/mark-shot/releases/download/v0.2.11/mark-shot-0.2.11-1.fc43.aarch64.rpm
+ARG MARK_SHOT_RPM_SHA256=129dce6e7666919039781bc2a1adf448cc5c67fb3d9063df778d85fdfbb3a222
 # XRING-O3 设备脚本从复刻包按固定 commit 拉取，builder 不再保存副本。
 ARG XRING_O3_KIT_REPO=https://github.com/collegeming/xring-o3-droidspaces-package.git
 ARG XRING_O3_KIT_REF=c3a4ea4a9ed08df98b6804c81e0e08a79282b92d

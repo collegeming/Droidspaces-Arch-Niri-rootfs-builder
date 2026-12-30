@@ -159,7 +159,7 @@ jobs:
           - 资产：\`${ASSET}\`，SHA-256 \`${CHECKSUM}\`
           - 安装方式：Fedora-45 镜像构建时由 \`install-anland-kde.sh\` 下载并安装；运行期不要用 dnf 升级 kwin
 
-          这是一个固定滚动 Release：同 tag 下的资产会被新构建覆盖，镜像侧请以 sha256 为准。
+          本次发布使用独立 Release 标签 `${RELEASE_TAG}`；重新构建请换新标签，避免覆盖不可变资产。镜像侧请以 sha256 为准。
           EOF
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release edit "$RELEASE_TAG" --title 'Anland patched KWin (Fedora 45)' --notes-file /tmp/notes.md
