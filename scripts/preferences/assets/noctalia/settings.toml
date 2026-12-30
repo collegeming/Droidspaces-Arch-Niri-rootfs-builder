@@ -135,19 +135,19 @@ sync_color_scheme = true
 wallpaper_scheme = "m3-content"
 
 [wallpaper.default]
-path = "/home/colle/图片/Wallpapers/blue_night_fishbowl.webp"
+path = "/home/colle/图片/Wallpapers/fuji_evening.webp"
 
 [wallpaper.last]
-path = "/home/colle/图片/Wallpapers/blue_night_fishbowl.webp"
+path = "/home/colle/图片/Wallpapers/fuji_evening.webp"
 
 [wallpaper.monitors.WL-1]
-path = "/home/colle/图片/Wallpapers/blue_night_fishbowl.webp"
+path = "/home/colle/图片/Wallpapers/fuji_evening.webp"
 
 [wallpaper.monitors.ANLAND-1]
-path = "/home/colle/图片/Wallpapers/blue_night_fishbowl.webp"
+path = "/home/colle/图片/Wallpapers/fuji_evening.webp"
 
 [wallpaper.monitors.anland-0]
-path = "/home/colle/图片/Wallpapers/blue_night_fishbowl.webp"
+path = "/home/colle/图片/Wallpapers/fuji_evening.webp"
 
 [widget.clock]
 format = "{:%H:%M:%S}"

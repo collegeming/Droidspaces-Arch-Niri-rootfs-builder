@@ -172,7 +172,7 @@ tiled_edge_resize = true
 - **Noctalia 面板**：与参考设备一致，`[shell.panel]` 使用 `transparency_mode="glass"`、`control_center_placement="floating"`、`control_center_position="auto"`、`wallpaper_placement="floating"`、`wallpaper_position="auto"`；`settings_window_translucent=false`。浮动面板不继承顶栏背景，顶栏保留半透明背景（见下条）。
 - **状态栏毛玻璃**：`bar.default.background_opacity=0.55` 让状态栏保留半透明背景，`umbriel/preferences.toml` 的 bar layer rule `blur_ignore_alpha=0.0` 让透明/半透明顶栏也参与 Umbriel 模糊；Noctalia 的 `capsule` 样式不变。修改后需 `noctalia msg config-reload`（Umbriel 合成器侧 layer rule 通过 `umbriel config-replace <desktop.toml>` 重载）。
 - **Nyxuri 模板**：`assets/nyxuri/templates/` 包含 `gtk-3.0.css`、`gtk-4.0.css`、`niri-glow-material-you.kdl`、`palette.toml`；构建时安装到 `~/.config/nyxuri/templates/`。
-- **壁纸包**：`assets/wallpapers/` 现在包含从设备旧容器同步并人工筛选的 61 张本地壁纸（已移除 12 张含明显人物的图片）；构建时全部安装到 `~/图片/Wallpapers/`，Noctalia 默认壁纸仍指向 `blue_night_fishbowl.webp`（SHA-256 `0c8c111253bbc75d017dd962fe49750b96609be4746b0c6b02384782538c0168`）。
+- **壁纸包**：`assets/wallpapers/` 现在包含 45 张人工筛选的本地壁纸（原 73 张→此前 61 张→本轮移除 16 张黑屏/低清/过糊图片）；构建时全部安装到 `~/图片/Wallpapers/`。默认壁纸改为 `fuji_evening.webp`（3840×2160，SHA-256 `4a96d02b0e80284894bf17510c55b1454130242cedc389fc3e486042331035bf`）；超宽或超高分辨率壁纸已压到长边 3840，避免 MaliBridge/Zink 下创建纹理时显存不足而显示黑屏。
 - **kitty**：`assets/kitty/themes/noctalia.conf` 随 Noctalia 动态生成；`kitty.conf` 末尾 `include themes/noctalia.conf`，默认不再使用 Frappé 静态配色。
 - **GTK4**：`assets/gtk-4.0/settings.ini` 去掉强制深色，由 Noctalia 的 `color-scheme` 驱动明暗；`gtk-4.0/gtk.css` 提供首启的 Material You 初始样式。
 - **路径替换**：资产中的 `/home/colle` 占位在安装时替换为实际用户家目录，自定义用户名也可用。
