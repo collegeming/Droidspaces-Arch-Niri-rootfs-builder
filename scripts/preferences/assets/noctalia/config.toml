@@ -7,14 +7,17 @@ settings_window_translucent = false
 # Gecko 自动套 zc-run；路径含空格的 Chromium 自动补 no-sandbox/no-zygote。
 launch_apps_custom_command = "/usr/local/bin/zc-launch $CMD"
 
-# 与远端参考设备一致的浮动玻璃面板：控制中心/壁纸选择器 floating + auto，
-# 设置窗口保持实底；这样不会继承胶囊顶栏 0.0 的背景透明度。
+# 六个外壳面板统一吸附顶栏（与 settings.toml 的覆盖值一致），无浮层偏移；
+# 设置窗口保持实底，不继承顶栏背景透明度。
 [shell.panel]
-control_center_placement = "floating"
-control_center_position = "auto"
+clipboard_placement = "attached"
+control_center_placement = "attached"
+floating_offset = 0
+launcher_placement = "attached"
+polkit_placement = "attached"
+session_placement = "attached"
 transparency_mode = "glass"
-wallpaper_placement = "floating"
-wallpaper_position = "auto"
+wallpaper_placement = "attached"
 
 [bar.default]
 # 胶囊顶栏背景：保持胶囊样式，同时给顶栏一条半透明毛玻璃底（Umbriel/Niri 一致）。

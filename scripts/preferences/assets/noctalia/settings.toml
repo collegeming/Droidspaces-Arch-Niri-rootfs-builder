@@ -124,6 +124,19 @@ widget_order = [ "lockscreen-login-box@anland-0", "lockscreen-login-box@WL-1", "
 [plugins]
 enabled = [ "collegeming/mali-gpu" ]
 
+[plugin_settings."collegeming/mali-gpu"]
+budget_placement = "attached"
+
+[shell.panel]
+clipboard_placement = "attached"
+control_center_placement = "attached"
+floating_offset = 0
+launcher_placement = "attached"
+polkit_placement = "attached"
+session_placement = "attached"
+transparency_mode = "glass"
+wallpaper_placement = "attached"
+
 [theme]
 builtin = "Catppuccin"
 community_palette = "Oxocarbon"
