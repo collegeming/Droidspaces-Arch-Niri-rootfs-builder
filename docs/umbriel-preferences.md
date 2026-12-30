@@ -57,13 +57,13 @@ Umbriel 1.1.0 的 include 语义（`docs_user_configuration.md`）：include 先
 
 以下项目已从设备 `Arch-Niri` 容器同步到 `Arch-Umbriel`，并固化进 builder 资产：
 
-- Noctalia `settings.toml`：顶栏 `network_tx`/`network_rx`；`theme.mode=auto`、`source=wallpaper`、`wallpaper_scheme=m3-content`、`sync_color_scheme=true`；默认壁纸与 `anland-0`、`WL-1`、`ANLAND-1` 输出壁纸；三个输出的锁屏登录框控件。
+- Noctalia `settings.toml`：顶栏 `network_tx`/`network_rx`；`source=wallpaper`、`wallpaper_scheme=m3-content`、`sync_color_scheme=true`；默认壁纸与 `anland-0`、`WL-1`、`ANLAND-1` 输出壁纸；三个输出的锁屏登录框控件。深/浅色由 hook 按壁纸平均亮度设置 `theme-mode-set dark/light`；Noctalia 内置 `mode="auto"` 只按日出日落，不读取壁纸明暗。
 - `noctalia/theme-dynamic.toml`：启用 Nyxuri 模板；`nyxuri/templates/` 提供 GTK3、GTK4、niri 焦点环和 palette 四个模板。
-- 默认壁纸 `blue_night_fishbowl.webp`（2,056,128 字节，SHA-256 `0c8c111253bbc75d017dd962fe49750b96609be4746b0c6b02384782538c0168`）。
+- 本地壁纸包：`assets/wallpapers/` 包含 61 张筛选后的壁纸（从设备旧容器同步的 73 张中移除 12 张含明显人物的图片），构建时全部安装到 `~/图片/Wallpapers/`；默认壁纸为 `blue_night_fishbowl.webp`（2,056,128 字节，SHA-256 `0c8c111253bbc75d017dd962fe49750b96609be4746b0c6b02384782538c0168`）。
 - kitty：`themes/noctalia.conf` 由 Noctalia 动态渲染，`kitty.conf` 末尾 include；Frappé 仅保留作回退。
 - GTK4：去掉 `gtk-application-prefer-dark-theme=true`，改由 Noctalia 的 `color-scheme` 驱动；`gtk-4.0/gtk.css` 提供首启样式。
 - 资产中的 `/home/colle` 路径在安装时替换为实际 `$USER_HOME`；`noctalia-location-sync` 继续按公网 IP 更新位置，不把个人城市写入默认值。
-- 只打包默认壁纸；设备上个人收藏的其他壁纸不进入 rootfs，需要时手动复制到 `~/图片/Wallpapers/`。
+- Noctalia 核心 5.8 只读取本地壁纸目录，没有内置在线订阅；官方插件 `noctalia/wallhaven` 可浏览并下载 Wallhaven 壁纸到本地目录，社区插件 `daily-wallpaper` 可拉取 Bing/NASA 每日图。builder 默认离线壁纸包，不默认启用在线插件。
 
 ## 未迁移（明确不等价）
 

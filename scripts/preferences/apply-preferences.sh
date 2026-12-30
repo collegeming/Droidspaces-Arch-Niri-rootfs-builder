@@ -1850,13 +1850,22 @@ step_noctalia() {
     noct_home_expr="s|/home/colle|$USER_HOME|g"
     install_asset "$USER_HOME/.local/state/noctalia/settings.toml" noctalia/settings.toml 0644 "$noct_home_expr"
     install_asset "$USER_HOME/.config/noctalia/theme-dynamic.toml" noctalia/theme-dynamic.toml 0644 "$noct_home_expr"
+    # 壁纸亮度驱动的深/浅色模式 hook（Noctalia 内置 auto 只跟日出日落）。
+    install_asset /usr/local/bin/noctalia-wallpaper-mode \
+        noctalia/noctalia-wallpaper-mode.sh 0755 || return 1
+    install_asset "$USER_HOME/.config/noctalia/hooks.toml" \
+        noctalia/hooks.toml 0644 || return 1
     # Nyxuri 模板与默认壁纸：从 niri 容器同步到 Umbriel 的动态取色素材。
     for noct_template in gtk-3.0.css gtk-4.0.css niri-glow-material-you.kdl palette.toml; do
         install_asset "$USER_HOME/.config/nyxuri/templates/$noct_template" \
             "nyxuri/templates/$noct_template" 0644 || return 1
     done
-    install_asset "$USER_HOME/图片/Wallpapers/blue_night_fishbowl.webp" \
-        wallpapers/blue_night_fishbowl.webp 0644 || return 1
+    # 安装资产目录中的全部壁纸（默认包含人工筛选后的本地壁纸包）。
+    for noct_wallpaper in "$ASSETS_DIR"/wallpapers/*; do
+        [ -f "$noct_wallpaper" ] || continue
+        install_asset "$USER_HOME/图片/Wallpapers/${noct_wallpaper##*/}" \
+            "wallpapers/${noct_wallpaper##*/}" 0644 || return 1
+    done
 
     # Mali GPU 监控插件（源码在 xring 仓库 src/noctalia-mali-gpu，构建时由
     # xring kit 安装到 /usr/local/share/droidspaces/noctalia-plugins）。插件

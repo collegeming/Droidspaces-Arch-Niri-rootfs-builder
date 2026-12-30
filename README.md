@@ -167,15 +167,16 @@ tiled_edge_resize = true
 
 以下改动已在设备 `Arch-Niri` 容器中调整、同步到 `Arch-Umbriel`，并已固化进 builder 资产：
 
-- **Noctalia 动态取色**：`assets/noctalia/settings.toml` 合并了顶栏 `network_tx`/`network_rx`、`theme.mode=auto`、`source=wallpaper`、`m3-content`、`sync_color_scheme=true`、默认/各输出壁纸和 `anland-0`/`WL-1`/`ANLAND-1` 锁屏控件；`assets/noctalia/theme-dynamic.toml` 启用 Nyxuri 模板。
+- **Noctalia 动态取色**：`assets/noctalia/settings.toml` 合并了顶栏 `network_tx`/`network_rx`、`source=wallpaper`、`m3-content`、`sync_color_scheme=true`、默认/各输出壁纸和 `anland-0`/`WL-1`/`ANLAND-1` 锁屏控件；`assets/noctalia/theme-dynamic.toml` 启用 Nyxuri 模板。
+- **壁纸驱动的深/浅色模式**：Noctalia 内置 `mode="auto"` 按 `[location]` 的日出日落切换，不读取壁纸明暗；默认 `mode="dark"`，并通过 `noctalia-wallpaper-mode` hook（`started` / `wallpaper_changed`）用 ffmpeg 采样当前壁纸平均亮度，低于 0.50 切 dark、否则 light，避免纯黑壁纸仍显示浅色界面。
 - **Nyxuri 模板**：`assets/nyxuri/templates/` 包含 `gtk-3.0.css`、`gtk-4.0.css`、`niri-glow-material-you.kdl`、`palette.toml`；构建时安装到 `~/.config/nyxuri/templates/`。
-- **默认壁纸**：`assets/wallpapers/blue_night_fishbowl.webp`（SHA-256 `0c8c111253bbc75d017dd962fe49750b96609be4746b0c6b02384782538c0168`）安装到 `~/图片/Wallpapers/`，Noctalia 默认指向它。
+- **壁纸包**：`assets/wallpapers/` 现在包含从设备旧容器同步并人工筛选的 61 张本地壁纸（已移除 12 张含明显人物的图片）；构建时全部安装到 `~/图片/Wallpapers/`，Noctalia 默认壁纸仍指向 `blue_night_fishbowl.webp`（SHA-256 `0c8c111253bbc75d017dd962fe49750b96609be4746b0c6b02384782538c0168`）。
 - **kitty**：`assets/kitty/themes/noctalia.conf` 随 Noctalia 动态生成；`kitty.conf` 末尾 `include themes/noctalia.conf`，默认不再使用 Frappé 静态配色。
 - **GTK4**：`assets/gtk-4.0/settings.ini` 去掉强制深色，由 Noctalia 的 `color-scheme` 驱动明暗；`gtk-4.0/gtk.css` 提供首启的 Material You 初始样式。
 - **路径替换**：资产中的 `/home/colle` 占位在安装时替换为实际用户家目录，自定义用户名也可用。
 - **位置**：不把个人城市写死进默认 `settings.toml`；仍由 `noctalia-location-sync` 按公网 IP 更新，离线时保留现有值。
 
-> 默认只打包上述一张默认壁纸。设备上个人收集的其他壁纸（原 niri 容器的 73 个文件）不进入 rootfs；需要时自行复制到 `~/图片/Wallpapers/`。
+> Noctalia 核心 5.8 没有在线壁纸订阅，只读取本地目录；官方插件 `noctalia/wallhaven` 可在设置中安装，用于浏览 Wallhaven、下载到本地壁纸目录并应用（需要网络，以及 python3/imagemagick）；社区插件 `daily-wallpaper` 可拉取 Bing/NASA 每日图。builder 默认打包本地筛选后的壁纸包，离线可用；在线插件不默认启用。
 
 ### 4.3 其他偏好
 

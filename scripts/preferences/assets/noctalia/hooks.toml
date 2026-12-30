@@ -1,0 +1,6 @@
+# Wallpaper-driven dark/light mode for Noctalia.
+# Noctalia's built-in [theme].mode = "auto" follows sunrise/sunset, not the
+# wallpaper; these hooks sample the current wallpaper's luminance instead.
+[hooks]
+started = "/usr/local/bin/noctalia-wallpaper-mode --startup"
+wallpaper_changed = "/usr/local/bin/noctalia-wallpaper-mode --changed"

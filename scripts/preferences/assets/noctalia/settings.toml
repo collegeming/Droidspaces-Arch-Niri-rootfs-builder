@@ -127,7 +127,9 @@ enabled = [ "collegeming/mali-gpu" ]
 [theme]
 builtin = "Catppuccin"
 community_palette = "Oxocarbon"
-mode = "auto"
+# 启动时由 noctalia-wallpaper-mode hook 按壁纸平均亮度自动切换 dark/light；
+# 默认先置 dark，避免深色壁纸启动瞬间闪成浅色。
+mode = "dark"
 source = "wallpaper"
 sync_color_scheme = true
 wallpaper_scheme = "m3-content"
