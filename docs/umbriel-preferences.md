@@ -48,7 +48,7 @@ Umbriel 1.1.0 的 include 语义（`docs_user_configuration.md`）：include 先
 | layout shadow `on`、`softness 28`、`offset 0,0` | `[appearance.shadow] enabled = true`、`softness = 28`、`offset_x = 0`、`offset_y = 0` | 仅映射这三项，见未迁移。 |
 | kitty 终端模糊 | `[[window_rule]] match.app_id = '^kitty$'`、`blur = true` | 原 `window-rule background-effect blur`。 |
 | Noctalia 浮窗 | `[[window_rule]] match.app_id = '^(noctalia|dev[.]noctalia[.]Noctalia)$'`、`default_floating = true` | 同时覆盖简短 app_id 与上游示例的 `dev.noctalia.Noctalia`。 |
-| Noctalia 层模糊（bar、notification、dock、panel、attached-panel、osd、desktop-widget） | 两条 `[[layer_rule]]` | 取自上游 `examples/config.toml`：`blur = true`、`blur_ignore_alpha = 0.4`、`blur_popups = true`；面板/通知/停靠/OSD 额外 `blur_optimized = false`。 |
+| Noctalia 层模糊（bar、notification、dock、panel、attached-panel、osd、desktop-widget） | 两条 `[[layer_rule]]` | 取自上游 `examples/config.toml` 并把 `blur_ignore_alpha` 设为 `0.0`（让半透明顶栏也参与模糊；资产值同为 0.0）：`blur = true`、`blur_ignore_alpha = 0.0`、`blur_popups = true`；面板/通知/停靠/OSD 额外 `blur_optimized = false`。 |
 | P1 全局模糊 | `[appearance.blur] radius = 3`、`enabled = true` | 主配置与片段同值，保持 P1 现状。 |
 | 默认半屏平铺 | `[layout.scrolling] default_extent_fraction = 0.5`、`center_underfull_strip = true`、`center_focused = "never"` | 与设备 niri 版本一致；新终端默认占一半宽度。 |
 | 拖动平铺窗口边缘调整 | `[input] tiled_edge_resize = true` | 设备上已启用；用户可在自己的 TOML 覆盖。 |

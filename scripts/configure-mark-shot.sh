@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 安装 Mark Shot 0.2.0 的 Arch/ALARM 原生 pacman 包。
+# 安装 Mark Shot 0.2.11 的 Arch/ALARM 原生 pacman 包。
 #
-# 0.2.0 是 Rust 原生重写：
+# 0.2.11 是 Rust 原生版本（与 AUR mark-shot-bin 及 Fedora 镜像对齐）：
 #   - 上游直接发布 aarch64 .pkg.tar.zst，不再需要 AUR 的 Qt 预编译包；
 #   - 包内布局为 /usr/bin/mark-shot -> ../lib/mark-shot/mark-shot，
 #     录屏/GIF 媒体库在 /usr/lib/mark-shot/media/；
@@ -36,10 +36,10 @@ if [[ "${ID:-}" != arch && "${ID:-}" != archarm && "${ID:-}" != archlinux ]]; th
     exit 0
 fi
 
-MARK_SHOT_VERSION=0.2.0
+MARK_SHOT_VERSION=0.2.11
 MARK_SHOT_PKG="mark-shot-bin-${MARK_SHOT_VERSION}-1-aarch64.pkg.tar.zst"
-MARK_SHOT_URL="https://github.com/jswysnemc/mark-shot/releases/download/v0.2.0/${MARK_SHOT_PKG}"
-MARK_SHOT_SHA256=9a2a987e6ee8c1f3f3141db547bce9d4200790982d84df9db0357d9ef43ce12c
+MARK_SHOT_URL="https://github.com/jswysnemc/mark-shot/releases/download/v0.2.11/${MARK_SHOT_PKG}"
+MARK_SHOT_SHA256=2b72785a1fce05e1a36f8f6d9b679ac77e1288948e4f590ea95b2d1611bfe6f6
 
 # 与仓库其它下载一致：GitHub 直连在部分网络下不可用，默认走镜像前缀。
 GH_MIRROR_PREFIX=${GH_MIRROR_PREFIX:-https://gh-proxy.com/}
@@ -75,7 +75,7 @@ done
 [[ "$(pacman -Qqp "$package_file")" = "mark-shot-bin" ]]
 LC_ALL=C pacman -Qip "$package_file" | grep -Eq '^Architecture[[:space:]]*: aarch64$'
 
-# 0.2.0 的 PKGINFO 只声明 openssl，但二进制实际需要 libssl.so.3/libcrypto.so.3；
+# 0.2.11 的 PKGINFO 只声明 openssl，但二进制实际需要 libssl.so.3/libcrypto.so.3；
 # Arch 的 openssl 4.x 只提供 .so.4，因此显式保证 openssl-3 存在。
 pacman -S --needed --noconfirm openssl-3 >/dev/null
 
