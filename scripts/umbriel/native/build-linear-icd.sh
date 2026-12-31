@@ -68,6 +68,11 @@ if [[ -n $kit ]]; then
     build_dir=hook-build
     build_client hook-base
     git -C hook apply --whitespace=error "$work/stage/build-info/0003-listen-at-registry-bind.patch"
+    # hook-base is the unpatched baseline used for A/B comparison. The shipped
+    # hook-fixed ICD must also carry the LINEAR mappable-texture fix, otherwise
+    # plain `vkcube` (no --use_staging) still gets a black textured face.
+    git -C hook apply --check --whitespace=error "$work/stage/build-info/0002-mappable-shared-linear-images.patch"
+    git -C hook apply --whitespace=error "$work/stage/build-info/0002-mappable-shared-linear-images.patch"
     build_client hook-fixed
     nm -D stage/hook-fixed/libvulkan_droidbridge.so > stage/build-info/hook-symbols.txt
     grep -q ' T vkb_wayland_surface_gone$' stage/build-info/hook-symbols.txt
