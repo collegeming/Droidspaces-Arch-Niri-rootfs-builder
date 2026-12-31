@@ -1,0 +1,19 @@
+diff --git a/umbrielfx/render/fx_renderer/fx_renderer.c b/umbrielfx/render/fx_renderer/fx_renderer.c
+--- a/umbrielfx/render/fx_renderer/fx_renderer.c
++++ b/umbrielfx/render/fx_renderer/fx_renderer.c
+@@ -87,6 +87,15 @@
+       && !wlr_drm_format_set_has(egl_render, DRM_FORMAT_ARGB8888, DRM_FORMAT_MOD_LINEAR)) {
+     wlr_drm_format_set_add(&renderer->readback_formats, DRM_FORMAT_ARGB8888, DRM_FORMAT_MOD_LINEAR);
+     wlr_log(WLR_INFO, "Rendering ARGB8888 LINEAR buffers through readback");
++  }
++  // Anland's primary output buffers are ABGR8888 LINEAR. When EGL imports
++  // them as external-only, allow FX to render into a readback FBO and copy
++  // back into the DMA-BUF; this also lets ext-image-copy-capture query a
++  // preferred read format instead of returning DRM_FORMAT_INVALID.
++  if (can_read_back
++      && wlr_drm_format_set_has(egl_texture, DRM_FORMAT_ABGR8888, DRM_FORMAT_MOD_LINEAR)) {
++    wlr_drm_format_set_add(&renderer->readback_formats, DRM_FORMAT_ABGR8888, DRM_FORMAT_MOD_LINEAR);
++    wlr_log(WLR_INFO, "Rendering ABGR8888 LINEAR buffers through readback");
+   }
+ 
+   wlr_drm_format_set_union(&renderer->render_formats, egl_render, &renderer->readback_formats);
