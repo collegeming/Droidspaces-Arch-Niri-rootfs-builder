@@ -179,7 +179,8 @@ jobs:
 
           echo '::group::Apply wlroots and Umbriel patches'
           cd /workspace/_src/wlroots
-          for p in /workspace/patches/umbriel-native/000[1-3]-*.patch; do
+          for p in /workspace/patches/umbriel-native/000[1-3]-*.patch \
+                   /workspace/patches/umbriel-native/0011-*.patch; do
             echo "applying $p"
             git apply --verbose "$p"
           done

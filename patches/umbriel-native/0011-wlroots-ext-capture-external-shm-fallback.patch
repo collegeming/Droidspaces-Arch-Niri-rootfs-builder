@@ -1,0 +1,24 @@
+diff --git a/types/ext_image_capture_source_v1/base.c b/types/ext_image_capture_source_v1/base.c
+index eccbb28..ef81cde 100644
+--- a/types/ext_image_capture_source_v1/base.c
++++ b/types/ext_image_capture_source_v1/base.c
+@@ -80,7 +80,18 @@ bool wlr_ext_image_capture_source_v1_create_resource(struct wlr_ext_image_captur
+ 
+ static uint32_t get_swapchain_shm_format(struct wlr_swapchain *swapchain,
+ 		struct wlr_renderer *renderer) {
+-	struct wlr_buffer *buffer = wlr_swapchain_acquire(swapchain);
++	struct wlr_buffer *buffer = NULL;
++	if (swapchain->external_buffer_count > 0) {
++		// External swapchains own a fixed set of caller-managed buffers.
++		// Probing constraints must not acquire the producer's live render
++		// target: Anland's select_slot is tied to the DE's writable target
++		// and can fail while idle or during a commit.
++		if (swapchain->slots[0].buffer != NULL) {
++			buffer = wlr_buffer_lock(swapchain->slots[0].buffer);
++		}
++	} else {
++		buffer = wlr_swapchain_acquire(swapchain);
++	}
+ 	if (buffer == NULL) {
+ 		return DRM_FORMAT_INVALID;
+ 	}
