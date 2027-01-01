@@ -1953,6 +1953,24 @@ step_noctalia() {
         fi
     fi
 
+    # Gecko (Firefox/Zen) DMA-BUF zero-copy policy: force WebRender + dmabuf.
+    # niri 上的 install-zen.sh 原本通过 policies.json 固定这组参数；当前
+    # AUR zen-browser-bin / Firefox 安装后没有该文件，导致 WebRender 走
+    # SHM/回读。预先放到所有常见安装路径，app 后装也能读取。
+    gecko_policy='{"policies":{"Preferences":{"gfx.webrender.all":true,"gfx.webrender.software":false,"widget.dmabuf.force-enabled":true}}}'
+    for gecko_policy_dir in /etc/firefox/policies /opt/zen-browser-bin/distribution /opt/zen/distribution /usr/lib/firefox/distribution /opt/firefox/distribution; do
+        if [ "$DRY_RUN" = true ]; then
+            log "dry-run: would install Gecko dmabuf policy to $gecko_policy_dir/policies.json"
+        elif mkdir -p "$ROOT$gecko_policy_dir" && \
+            printf '%s\n' "$gecko_policy" > "$ROOT$gecko_policy_dir/policies.json"; then
+            chmod 0644 "$ROOT$gecko_policy_dir/policies.json"
+            chown root:root "$ROOT$gecko_policy_dir/policies.json" 2>/dev/null || true
+            log "installed Gecko dmabuf policy: $gecko_policy_dir/policies.json"
+        else
+            warn "无法安装 Gecko dmabuf policy：$gecko_policy_dir"
+        fi
+    done
+
     # noctalia-dt 的环境配置由 Mali stack 安装时生成，默认指向
     # mesa/candidate（无 kopper 补丁的 26.3）。在只有 card0 的容器里 zink 选不到
     # pdev：Noctalia 自身渲染异常，而且它 spawn 出的应用（从启动器打开 kitty/
