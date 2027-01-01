@@ -10,9 +10,9 @@
 | Root | KernelSU + lkm4ctr **4.0.5** + CVE-2026-98260 临时 root | 重启后重新获取 root、加载 LKM |
 | Droidspaces | **7.6.0** | 设备实测 `droidspaces version` 为 `v7.6.0`，`droidspaces check --json` 的 `requirements_met=1` |
 | Anland | 上游 **5.24**（`Anland-v5.24.apk` + `anland-daemon.zip`） | 本仓库不修改 Anland 本体，也不发布自编译 APK |
-| 宿主 MaliBridge | `xring-o3-mali-host-2026.11.08-2`（host bundle 或同版本 KSU zip） | 来自 [`xring-o3-droidspaces-package`](https://github.com/collegeming/xring-o3-droidspaces-package/releases/tag/xring-o3-mali-host-2026.11.08-2) |
+| 宿主 MaliBridge | `xring-o3-mali-host-2027.01.02-1`（host bundle 或同版本 KSU zip；默认预算 6144/3072/2048 MiB） | 来自 [`xring-o3-droidspaces-package`](https://github.com/collegeming/xring-o3-droidspaces-package/releases/tag/xring-o3-mali-host-2027.01.02-1) |
 | Mali 栈 | `2026.11.12-v1` | 由 rootfs 构建时安装，或从 xring Release 下载 |
-| 原生 Umbriel 依赖 | wlroots `0.20.3`、Umbriel `v1.1.0`、xring kit `c3a4ea4a…` | 由 `umbriel-native-anland-build.yml` 固定并构建 |
+| 原生 Umbriel 依赖 | wlroots `0.20.3`、Umbriel `v1.1.0`、xring kit `98bb3785…` | 由 `umbriel-native-anland-build.yml` 固定并构建 |
 
 Mali 栈固定地址：
 
@@ -38,8 +38,9 @@ SHA-256: b628b688ccd287a4d7c953c4ae93743b9a79d4e0e6f1cdaac15a2f7e047d3e06
 
 1. 安装上游 Anland 5.24 的 Android APK 与 daemon，启动一次，确认出现 `/data/local/Droidspaces/Net/anland-*.sock`。
 2. 安装宿主 MaliBridge 包：
-   - 下载 `xring-o3-mali-host-2026.11.08-2.tar.zst` 解压后，用其中的 `install-host.sh --bundle ...` 安装；或
-   - 在 KernelSU 中安装 `xring-o3-mali-host-ksu-2026.11.08-2.zip`（模块方式）。
+   - 下载 `xring-o3-mali-host-2027.01.02-1.tar.zst` 解压后，用其中的 `install-host.sh --bundle ...` 安装；或
+   - 在 KernelSU 中安装 `xring-o3-mali-host-ksu-2027.01.02-1.zip`（模块方式）。
+   - `host.env` 默认预算为 `BUDGET_TOTAL_MB=6144`、`BUDGET_PID_MB=3072`、`BUDGET_FLOOR_MB=2048`。
 3. 编辑 `/data/local/tmp/xring-o3-host/host.env`（或安装时生成的默认值），把 `CTR`、`ROOTFS`、`ANLAND_LINK` 改成实际容器名。例如：
    ```ini
    CTR=Arch-Umbriel

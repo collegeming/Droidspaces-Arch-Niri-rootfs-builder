@@ -19,7 +19,7 @@ All three use the same XRING-O3 Mali stack, device profile, `desktop-session` or
 1. Obtain temporary root with **CVE-2026-98260** and install **KernelSU + lkm4ctr 4.0.5**. Root is lost on reboot. Verify `droidspaces check --json` reports `"requirements_met":1`.
 2. Install **Droidspaces 7.6.0** (verified on the current device; CLI is `/data/local/Droidspaces/bin/droidspaces`).
 3. Install upstream **Anland 5.24** (`Anland-v5.24.apk` and `anland-daemon.zip`). This repository does not modify Anland itself and does not publish a custom Anland APK.
-4. Install the host MaliBridge bundle `xring-o3-mali-host-2026.11.08-2` or its KSU zip from [`collegeming/xring-o3-droidspaces-package`](https://github.com/collegeming/xring-o3-droidspaces-package/releases/tag/xring-o3-mali-host-2026.11.08-2). Run `start-bridge.sh`, `anland-link.sh` and `verify-host.sh`; update `host.env` for the container name.
+4. Install the host MaliBridge bundle `xring-o3-mali-host-2027.01.02-1` or its KSU zip from [`collegeming/xring-o3-droidspaces-package`](https://github.com/collegeming/xring-o3-droidspaces-package/releases/tag/xring-o3-mali-host-2027.01.02-1). Run `start-bridge.sh`, `anland-link.sh` and `verify-host.sh`; update `host.env` for the container name (default memory budget 6144/3072/2048 MiB).
 5. Use Mali stack `2026.11.12-v1` (pinned in the build workflows). Container config: `enable_anland=1`, `enable_gpu_mode=1`, `bind_mounts=/dev/dma_heap:/dev/dma_heap`. Open the Anland consumer window with `SecondaryActivity --es socket_path <container-socket> --es window_name <name>`.
 
 See [`docs/xring-o3-deploy.md`](docs/xring-o3-deploy.md) for the full per-system deployment guide and rollback commands.
@@ -32,7 +32,7 @@ See [`docs/xring-o3-deploy.md`](docs/xring-o3-deploy.md) for the full per-system
 - `umbriel-native-anland-build.yml` — builds the native Anland wlroots/Umbriel stage and the MaliBridge zero-copy client ICD; also called by the three-system workflow.
 - `build-anland-kde-packages.yml` — builds Anland-patched KWin RPMs for Fedora 45 into the versioned `anland-kde-packages-20261230` Release.
 
-Pinned upstreams: wlroots `0.20.3`, Umbriel `v1.1.0`, Anland `5.24`, xring kit `c3a4ea4a…`.
+Pinned upstreams: wlroots `0.20.3`, Umbriel `v1.1.0`, Anland `5.24`, xring kit `98bb3785…`.
 
 ## Arch + Umbriel: pure native zero-copy rootfs
 

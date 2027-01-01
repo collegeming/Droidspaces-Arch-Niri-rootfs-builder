@@ -33,7 +33,7 @@ ARG MARK_SHOT_RPM_URL=https://github.com/jswysnemc/mark-shot/releases/download/v
 ARG MARK_SHOT_RPM_SHA256=129dce6e7666919039781bc2a1adf448cc5c67fb3d9063df778d85fdfbb3a222
 # XRING-O3 设备脚本从复刻包按固定 commit 拉取，builder 不再保存副本。
 ARG XRING_O3_KIT_REPO=https://github.com/collegeming/xring-o3-droidspaces-package.git
-ARG XRING_O3_KIT_REF=c3a4ea4a9ed08df98b6804c81e0e08a79282b92d
+ARG XRING_O3_KIT_REF=98bb3785f94aa4785595bd240ae049ec37e43a9f
 ARG APPLY_PREFERENCES=true
 ARG PREFERENCES_PROFILE=fedora-kde-mali
 ARG PREFERENCES_STRICT=false

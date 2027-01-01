@@ -28,7 +28,7 @@
 ### 0.2 宿主显示链
 
 1. 安装 **Anland 5.24 上游版**：Android APK（`Anland-v5.24.apk`）与 daemon（`anland-daemon.zip`），启动一次，确认出现 `/data/local/Droidspaces/Net/anland-*.sock`。本仓库**不修改 Anland 本体**，也不发布自编译 APK。
-2. 从配套仓库 [`collegeming/xring-o3-droidspaces-package`](https://github.com/collegeming/xring-o3-droidspaces-package) 的 `xring-o3-mali-host-2026.11.08-2` Release 安装宿主 MaliBridge 包，或安装同版本 KSU 模块 `xring-o3-mali-host-ksu-2026.11.08-2.zip`。
+2. 从配套仓库 [`collegeming/xring-o3-droidspaces-package`](https://github.com/collegeming/xring-o3-droidspaces-package) 的 `xring-o3-mali-host-2027.01.02-1` Release 安装宿主 MaliBridge 包，或安装同版本 KSU 模块 `xring-o3-mali-host-ksu-2027.01.02-1.zip`（默认预算 6144/3072/2048 MiB）。
 3. 确认设备为 `/dev/mali0`、`/dev/dri/card0`，且没有 `renderD*`。
 4. 启动并检查：
    ```sh
@@ -100,7 +100,7 @@
 - `umbriel-native-anland-build.yml`：构建原生 Anland 后端桌面 stage 与零拷贝客户端 ICD；可手动运行，也被三系统工作流调用。
 - `build-anland-kde-packages.yml`：从 Fedora 45 KWin SRPM 构建 Anland patched KWin RPM，发布到版本化 Release `anland-kde-packages-20261230`；Fedora rootfs 构建会读取该 Release。
 
-固定上游版本：wlroots `0.20.3`（`4748d7d6…`）、Umbriel `v1.1.0`（`612abd99…`）、Anland `5.24`（`715e8e08…`）、xring kit `c3a4ea4a…`。rootfs 构建使用滚动软件源，同一提交重建不保证逐字节相同；发布包以各自 SHA-256 为准。
+固定上游版本：wlroots `0.20.3`（`4748d7d6…`）、Umbriel `v1.1.0`（`612abd99…`）、Anland `5.24`（`715e8e08…`）、xring kit `98bb3785…`。rootfs 构建使用滚动软件源，同一提交重建不保证逐字节相同；发布包以各自 SHA-256 为准。
 
 ## 3. 主要改动与仓库结构
 

@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: collegeming/xring-o3-droidspaces-package
-          ref: c3a4ea4a9ed08df98b6804c81e0e08a79282b92d
+          ref: 98bb3785f94aa4785595bd240ae049ec37e43a9f
           path: xring-kit
           persist-credentials: false
       - name: Build client-only LINEAR and Noctalia variants

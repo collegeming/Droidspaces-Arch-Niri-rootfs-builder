@@ -6,7 +6,7 @@ set -euo pipefail
 kit=
 if [[ $# == 4 ]]; then
     kit=$(realpath "$4")
-    [[ $(git -C "$kit" rev-parse HEAD) == c3a4ea4a9ed08df98b6804c81e0e08a79282b92d ]]
+    [[ $(git -C "$kit" rev-parse HEAD) == 98bb3785f94aa4785595bd240ae049ec37e43a9f ]]
     [[ -z $(git -C "$kit" status --porcelain -- patches/malibridge) ]]
 fi
 src=$(realpath "$1")
