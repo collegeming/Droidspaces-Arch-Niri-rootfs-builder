@@ -350,6 +350,12 @@ if [ "$cls" = sdl ]; then
     # SDL 类明确走 Wayland，避免 XWayland 路径失去 dma-buf 共享。
     export SDL_VIDEODRIVER=wayland
 fi
+if [ "$cls" = qt ]; then
+    # Qt Widgets 默认 raster/wayland-shm；启用 RHI + Vulkan 走 MaliBridge
+    # dmabuf，保留用户显式设置的后端。
+    [ -z "${QT_WIDGETS_RHI:-}" ] && export QT_WIDGETS_RHI=1
+    [ -z "${QT_WIDGETS_RHI_BACKEND:-}" ] && export QT_WIDGETS_RHI_BACKEND=vulkan
+fi
 exec "$REAL" "$@"
 EOF
 chmod 0755 "$link"
