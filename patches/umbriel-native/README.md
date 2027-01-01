@@ -21,6 +21,7 @@
 | `malibridge/0001-format-capacity.patch` | MaliBridge 客户端 format/modifier 容量扩容 | MaliBridge `47ec18ea` |
 | `malibridge/0002-mappable-shared-linear-images.patch` | MaliBridge 客户端 LINEAR 共享图像可映射回退（vkcube 默认纹理所需） | MaliBridge `47ec18ea` |
 | `malibridge/0003-listen-at-registry-bind.patch` | MaliBridge 在 registry bind 时监听 | MaliBridge `47ec18ea` |
+| `malibridge/0004-wayland-surface-event-pump.patch` | Wayland WSI 通用修复：surface 创建/查询入口用私有队列 roundtrip 读取 display，默认 queue 的 xdg configure 留给应用自身 dispatch_pending，修复 vkcubepp 等标准 Vulkan 客户端不读事件时的窗口映射死锁 | MaliBridge `47ec18ea` |
 | `tools/egl-device-probe.c` | 只读探针：列出 EGL device 数量、DRM/software 属性与 `/dev/dri/card0` 节点；CI 编译到 artifact 供设备侧验证 | 无 |
 
 工作流在 `ubuntu-24.04-arm` 上的 Arch Linux ARM64 容器内构建：Anland 5.24

@@ -1,0 +1,146 @@
+diff --git a/client/wsi.c b/client/wsi.c
+index 9b897d7..cb751c0 100644
+--- a/client/wsi.c
++++ b/client/wsi.c
+@@ -64,6 +64,9 @@ VKAPI_ATTR VkResult VKAPI_CALL vkb_ep_vkCreateWaylandSurfaceKHR(VkInstance insta
+     if (r == VK_SUCCESS) {
+         s->wl_display = pCreateInfo->display;
+         s->wl_surface = pCreateInfo->surface;
++        /* Often the first Vulkan call after the application's xdg_surface commit: read the
++         * compositor's answer so its own event loop finds configure already queued. */
++        (void)vkb_wl_surface_pump(s);
+     }
+     return r;
+ }
+@@ -149,7 +152,11 @@ VKAPI_ATTR VkBool32 VKAPI_CALL vkb_ep_vkGetPhysicalDeviceXlibPresentationSupport
+ VKAPI_ATTR VkResult VKAPI_CALL vkb_ep_vkGetPhysicalDeviceSurfaceSupportKHR(VkPhysicalDevice physicalDevice, uint32_t queueFamilyIndex,
+                                                                           VkSurfaceKHR surface, VkBool32 *pSupported)
+ {
+-    (void)surface;
++    vkb_surface *s = surface ? surf(surface) : NULL;
++    if (s && s->kind == VKB_SURF_WAYLAND) {
++        VkResult r = vkb_wl_surface_pump(s);
++        if (r != VK_SUCCESS) return r;
++    }
+     /* Presentation is a copy or a hand-over after the queue's work: any queue that can do
+      * graphics or compute (or transfer) can present. */
+     uint32_t n = 0;
+@@ -187,6 +194,10 @@ VKAPI_ATTR VkResult VKAPI_CALL vkb_ep_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
+                                                                                VkSurfaceCapabilitiesKHR *c)
+ {
+     vkb_surface *s = surf(surface);
++    if (s && s->kind == VKB_SURF_WAYLAND) {
++        VkResult r = vkb_wl_surface_pump(s);
++        if (r != VK_SUCCESS) return r;
++    }
+     memset(c, 0, sizeof(*c));
+     VkResult r = surface_extent(s, &c->currentExtent);
+     if (r != VK_SUCCESS) return r;
+@@ -229,7 +240,11 @@ VKAPI_ATTR VkResult VKAPI_CALL vkb_ep_vkGetPhysicalDeviceSurfaceFormatsKHR(VkPhy
+                                                                           uint32_t *pCount, VkSurfaceFormatKHR *pFormats)
+ {
+     (void)physicalDevice;
+-    (void)surface;
++    vkb_surface *s = surface ? surf(surface) : NULL;
++    if (s && s->kind == VKB_SURF_WAYLAND) {
++        VkResult r = vkb_wl_surface_pump(s);
++        if (r != VK_SUCCESS) return r;
++    }
+     if (!pFormats) {
+         *pCount = vkb_wsi_format_count;
+         return VK_SUCCESS;
+@@ -245,7 +260,11 @@ VKAPI_ATTR VkResult VKAPI_CALL vkb_ep_vkGetPhysicalDeviceSurfaceFormats2KHR(VkPh
+                                                                            VkSurfaceFormat2KHR *pFormats)
+ {
+     (void)physicalDevice;
+-    (void)pInfo;
++    vkb_surface *s = pInfo && pInfo->surface ? surf(pInfo->surface) : NULL;
++    if (s && s->kind == VKB_SURF_WAYLAND) {
++        VkResult r = vkb_wl_surface_pump(s);
++        if (r != VK_SUCCESS) return r;
++    }
+     if (!pFormats) {
+         *pCount = vkb_wsi_format_count;
+         return VK_SUCCESS;
+@@ -262,7 +281,11 @@ VKAPI_ATTR VkResult VKAPI_CALL vkb_ep_vkGetPhysicalDeviceSurfacePresentModesKHR(
+                                                                                uint32_t *pCount, VkPresentModeKHR *pModes)
+ {
+     (void)physicalDevice;
+-    (void)surface;
++    vkb_surface *s = surface ? surf(surface) : NULL;
++    if (s && s->kind == VKB_SURF_WAYLAND) {
++        VkResult r = vkb_wl_surface_pump(s);
++        if (r != VK_SUCCESS) return r;
++    }
+     uint32_t total = 3;
+     if (!pModes) {
+         *pCount = total;
+@@ -278,6 +301,11 @@ VKAPI_ATTR VkResult VKAPI_CALL vkb_ep_vkGetPhysicalDevicePresentRectanglesKHR(Vk
+                                                                              uint32_t *pRectCount, VkRect2D *pRects)
+ {
+     (void)physicalDevice;
++    vkb_surface *s = surface ? surf(surface) : NULL;
++    if (s && s->kind == VKB_SURF_WAYLAND) {
++        VkResult r = vkb_wl_surface_pump(s);
++        if (r != VK_SUCCESS) return r;
++    }
+     if (!pRects) {
+         *pRectCount = 1;
+         return VK_SUCCESS;
+@@ -304,7 +332,11 @@ VKAPI_ATTR VkResult VKAPI_CALL vkb_ep_vkGetDeviceGroupSurfacePresentModesKHR(VkD
+                                                                             VkDeviceGroupPresentModeFlagsKHR *pModes)
+ {
+     (void)device;
+-    (void)surface;
++    vkb_surface *s = surface ? surf(surface) : NULL;
++    if (s && s->kind == VKB_SURF_WAYLAND) {
++        VkResult r = vkb_wl_surface_pump(s);
++        if (r != VK_SUCCESS) return r;
++    }
+     *pModes = VK_DEVICE_GROUP_PRESENT_MODE_LOCAL_BIT_KHR;
+     return VK_SUCCESS;
+ }
+diff --git a/client/wsi.h b/client/wsi.h
+index 2e11bb0..4ecff9f 100644
+--- a/client/wsi.h
++++ b/client/wsi.h
+@@ -114,6 +114,9 @@ extern const uint32_t vkb_wsi_format_count;
+ extern const vkb_wsi_backend vkb_wsi_wayland_backend;
+ int vkb_wl_load(void);
+ VkResult vkb_wl_surface_extent(vkb_surface *s, VkExtent2D *e);
++/* Reads the compositor's pending events (flush + socket read) for a surface query, queueing the
++ * application's events for its own wl_display_dispatch_pending(). Dispatches no app callback. */
++VkResult vkb_wl_surface_pump(vkb_surface *s);
+ /* Connects the swapchain to the compositor ahead of its images (sc->bdata); 1 if they should be
+  * gralloc buffers: the compositor advertises banner_ahb_v1 and wants them now (its mode event). */
+ int vkb_wl_ahb_wanted(vkb_swapchain *sc);
+diff --git a/client/wsi_wayland.c b/client/wsi_wayland.c
+index e43880a..659df15 100644
+--- a/client/wsi_wayland.c
++++ b/client/wsi_wayland.c
+@@ -779,6 +779,25 @@ static void host_withdraw(wl_state *s)
+ 
+ /* ------------------------------------------------------------------ backend */
+ 
++/* Surface queries must read the compositor's events even before the application reaches its own
++ * event loop. A standard Vulkan program waits for xdg_surface.configure by dispatching the
++ * default queue only (wl_display_dispatch_pending); the configure event arrives in that queue
++ * only once someone has flushed the commit and read the socket. Mesa's Wayland WSI does a
++ * round-trip on its own queue from the surface queries; do the same here on a throwaway queue.
++ * The round-trip dispatches just its own sync callback: events for the application's default
++ * queue (configure and the rest) stay queued and the application's own dispatch_pending() calls
++ * their listeners. No application callback is invoked from inside a Vulkan call. */
++VkResult vkb_wl_surface_pump(vkb_surface *surface)
++{
++    struct wl_display *display = surface ? surface->wl_display : NULL;
++    if (!display || !wl.display_roundtrip_queue || !wl.display_create_queue) return VK_SUCCESS;
++    struct wl_event_queue *queue = wl.display_create_queue(display);
++    if (!queue) return VK_SUCCESS;
++    int ret = wl.display_roundtrip_queue(display, queue);
++    if (wl.event_queue_destroy) wl.event_queue_destroy(queue);
++    return ret < 0 ? VK_ERROR_SURFACE_LOST_KHR : VK_SUCCESS;
++}
++
+ VkResult vkb_wl_surface_extent(vkb_surface *s, VkExtent2D *e)
+ {
+     (void)s;

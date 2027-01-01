@@ -21,7 +21,7 @@ mkdir "$work" "$out"
 cd "$work"
 mkdir source stage stage/build-info
 git -C "$src" archive "$rev" | tar -xf - -C source
-cp "$patches"/000{1-format-capacity,2-mappable-shared-linear-images}.patch stage/build-info/
+cp "$patches"/000{1-format-capacity,2-mappable-shared-linear-images,4-wayland-surface-event-pump}.patch stage/build-info/
 printf '%s\n' "$rev" > stage/build-info/revision
 gcc --version > stage/build-info/compiler.txt
 cmake --version > stage/build-info/cmake.txt
@@ -30,6 +30,7 @@ apply_patch_file() {
     git -C source apply "$1"
 }
 apply_patch_file "$work/stage/build-info/0001-format-capacity.patch"
+apply_patch_file "$work/stage/build-info/0004-wayland-surface-event-pump.patch"
 echo 'f291cdb43a9d7a3e360c7956772dfb01bcc98964b388d77524d101a321f8352a  source/client/wsi_wayland.c' | sha256sum -c -
 cmake -S source -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 build_client() {
@@ -64,6 +65,8 @@ if [[ -n $kit ]]; then
     for patch in format-capacity wsi-lifecycle wl-gone hook2; do
         python3 "$kit/patches/malibridge/malibridge-$patch-patch.py" "$work/hook"
     done
+    git -C hook apply --check --whitespace=error "$work/stage/build-info/0004-wayland-surface-event-pump.patch"
+    git -C hook apply --whitespace=error "$work/stage/build-info/0004-wayland-surface-event-pump.patch"
     cmake -S hook -B hook-build -G Ninja -DCMAKE_BUILD_TYPE=Release
     build_dir=hook-build
     build_client hook-base
