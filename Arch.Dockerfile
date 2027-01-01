@@ -606,6 +606,18 @@ RUN if [ "$DESKTOP" = "umbriel" ] && [ "$UMBRIEL_NATIVE" = "true" ]; then \
         install -d -m 0755 /etc/systemd/system/umbriel-native-session.service.d; \
         install -m 0644 /opt/umbriel-native/profiles/zc3/90-umbriel-dmabuf.conf \
             /etc/systemd/system/umbriel-native-session.service.d/90-umbriel-dmabuf.conf; \
+        install -d -m 0755 /etc/environment.d; \
+        printf '%s\n' \
+            'DISPLAY=:3' \
+            'WAYLAND_DISPLAY=wayland-0' \
+            'VK_DRIVER_FILES=/opt/umbriel-native/profiles/zc3/icds/desktop/icd.json' \
+            'ZC_ICD=/opt/umbriel-native/profiles/zc3/icds/desktop/icd.json' \
+            'LD_LIBRARY_PATH=/opt/mali-stack/current/mesa/kopper/candidate/usr/lib' \
+            '__EGL_VENDOR_LIBRARY_FILENAMES=/opt/mali-stack/current/mesa/kopper/default-egl-vendor.json' \
+            'GALLIUM_DRIVER=zink' \
+            'MESA_LOADER_DRIVER_OVERRIDE=zink' \
+            'UMBRIEL_XRING_DMABUF=1' > /etc/environment.d/90-umbriel-native.conf; \
+        chmod 0644 /etc/environment.d/90-umbriel-native.conf; \
         install -d -m 0755 /etc/systemd/system/multi-user.target.wants; \
         rm -f /etc/systemd/system/multi-user.target.wants/desktop-session.service; \
         ln -sfn /etc/systemd/system/umbriel-native-session.service \
