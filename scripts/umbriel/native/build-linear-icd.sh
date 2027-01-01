@@ -22,6 +22,7 @@ cd "$work"
 mkdir source stage stage/build-info
 git -C "$src" archive "$rev" | tar -xf - -C source
 cp "$patches"/000{1-format-capacity,2-mappable-shared-linear-images,4-wayland-surface-event-pump}.patch stage/build-info/
+cp "$patches/0004-wayland-surface-event-pump-hook.patch" stage/build-info/
 printf '%s\n' "$rev" > stage/build-info/revision
 gcc --version > stage/build-info/compiler.txt
 cmake --version > stage/build-info/cmake.txt
@@ -65,8 +66,8 @@ if [[ -n $kit ]]; then
     for patch in format-capacity wsi-lifecycle wl-gone hook2; do
         python3 "$kit/patches/malibridge/malibridge-$patch-patch.py" "$work/hook"
     done
-    git -C hook apply --check --whitespace=error "$work/stage/build-info/0004-wayland-surface-event-pump.patch"
-    git -C hook apply --whitespace=error "$work/stage/build-info/0004-wayland-surface-event-pump.patch"
+    git -C hook apply --check --whitespace=error "$work/stage/build-info/0004-wayland-surface-event-pump-hook.patch"
+    git -C hook apply --whitespace=error "$work/stage/build-info/0004-wayland-surface-event-pump-hook.patch"
     cmake -S hook -B hook-build -G Ninja -DCMAKE_BUILD_TYPE=Release
     build_dir=hook-build
     build_client hook-base
