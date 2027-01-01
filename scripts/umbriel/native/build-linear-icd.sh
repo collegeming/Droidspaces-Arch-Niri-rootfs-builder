@@ -30,8 +30,8 @@ apply_patch_file() {
     git -C source apply "$1"
 }
 apply_patch_file "$work/stage/build-info/0001-format-capacity.patch"
-apply_patch_file "$work/stage/build-info/0004-wayland-surface-event-pump.patch"
 echo 'f291cdb43a9d7a3e360c7956772dfb01bcc98964b388d77524d101a321f8352a  source/client/wsi_wayland.c' | sha256sum -c -
+apply_patch_file "$work/stage/build-info/0004-wayland-surface-event-pump.patch"
 cmake -S source -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 build_client() {
     local mode=$1 dest lib
