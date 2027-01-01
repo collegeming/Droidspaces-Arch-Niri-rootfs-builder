@@ -1971,6 +1971,29 @@ step_noctalia() {
         fi
     done
 
+    # Persist the Umbriel zc3 desktop environment for the systemd user manager
+    # (and therefore zc-run/zc-launch launched outside umbriel msg spawn).
+    # Without this, a user-manager restart can drop desktop ICD/DISPLAY/kopper
+    # settings that were only imported at session runtime.
+    umbriel_env_dir=/etc/environment.d
+    if [ "$DRY_RUN" = true ]; then
+        log "dry-run: would write $umbriel_env_dir/90-umbriel-native.conf"
+    elif mkdir -p "$ROOT$umbriel_env_dir" && cat > "$ROOT$umbriel_env_dir/90-umbriel-native.conf" <<'EOF' && chmod 0644 "$ROOT$umbriel_env_dir/90-umbriel-native.conf"; then
+DISPLAY=:3
+WAYLAND_DISPLAY=wayland-0
+VK_DRIVER_FILES=/opt/umbriel-native/profiles/zc3/icds/desktop/icd.json
+ZC_ICD=/opt/umbriel-native/profiles/zc3/icds/desktop/icd.json
+LD_LIBRARY_PATH=/opt/mali-stack/current/mesa/kopper/candidate/usr/lib
+__EGL_VENDOR_LIBRARY_FILENAMES=/opt/mali-stack/current/mesa/kopper/default-egl-vendor.json
+GALLIUM_DRIVER=zink
+MESA_LOADER_DRIVER_OVERRIDE=zink
+UMBRIEL_XRING_DMABUF=1
+EOF
+        log "installed persistent Umbriel desktop environment: $umbriel_env_dir/90-umbriel-native.conf"
+    else
+        warn "无法写入 Umbriel 环境持久化配置：$umbriel_env_dir/90-umbriel-native.conf"
+    fi
+
     # noctalia-dt 的环境配置由 Mali stack 安装时生成，默认指向
     # mesa/candidate（无 kopper 补丁的 26.3）。在只有 card0 的容器里 zink 选不到
     # pdev：Noctalia 自身渲染异常，而且它 spawn 出的应用（从启动器打开 kitty/
