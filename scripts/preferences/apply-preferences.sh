@@ -1976,7 +1976,9 @@ step_noctalia() {
     # Without this, a user-manager restart can drop desktop ICD/DISPLAY/kopper
     # settings that were only imported at session runtime.
     umbriel_env_dir=/etc/environment.d
-    if [ "$DRY_RUN" = true ]; then
+    if [ ! -f "$ROOT/opt/umbriel-native/profiles/zc3/icds/desktop/icd.json" ]; then
+        :
+    elif [ "$DRY_RUN" = true ]; then
         log "dry-run: would write $umbriel_env_dir/90-umbriel-native.conf"
     elif mkdir -p "$ROOT$umbriel_env_dir" && cat > "$ROOT$umbriel_env_dir/90-umbriel-native.conf" <<'EOF' && chmod 0644 "$ROOT$umbriel_env_dir/90-umbriel-native.conf"; then
 DISPLAY=:3
