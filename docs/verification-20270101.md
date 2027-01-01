@@ -13,6 +13,7 @@
 - `xdg-desktop-portal-umbriel 1.1.0-1`（未改二进制）在旧后端进程状态异常时，consumer 可连接并完成格式协商，但收不到首帧。
 - 重启 `xdg-desktop-portal-umbriel` 用户服务后，连续新的 ScreenCast 会话 `Start=0`，PipeWire node 正常，GStreamer 实际抓帧成功（3408×2272、真实桌面内容，`GST_RC=0`）。
 - 正确抓帧命令必须包含 `videoconvert`：`gst-launch-1.0 -e pipewiresrc target-object=<node> num-buffers=1 ! videoconvert ! pngenc ! filesink location=...`。
+- `OpenPipeWireRemote` 路径亦已验证：返回 PipeWire fd，`pipewiresrc fd=<fd> target-object=<node>` 实际取得 3408×2272、5,374,221 字节真实桌面 PNG（`GST_RC=0`）。
 - 当前无 Portal 源码修改；若复发先重启后端并带 `WAYLAND_DEBUG=1 PIPEWIRE_DEBUG=4` 取证。
 
 ## GPU 测试与判定口径
@@ -41,4 +42,6 @@
 - portal-gtk、xdg-desktop-portal、xdg-desktop-portal-umbriel 均 active；portal-gtk 环境含 `WAYLAND_DISPLAY=wayland-0`、`XDG_CURRENT_DESKTOP=umbriel`；noctalia-location-sync 写入 Fuzhou/26.0614/119.3061；theme-dynamic 为 Umbriel `mode="dark"` 且无 niri hook；`umbriel config validate` valid。
 - Chrome（Chromium）、WebKit MiniBrowser、GTK4 gcr-viewer、XWayland glxgears 均通过窗口映射与真实渲染；zc-run/zc-launch 路由正确（桌面环境下使用 desktop ICD；裸 shell 回退 droidformat ICD）。
 - Magpie 未安装；`fix-magpie-user-desktop --ensure` 在无 canonical 目录时静默成功（无操作），如需 Magpie 应安装本体或让脚本告警/非零。
-- Gecko（Zen/Firefox）在首次矩阵时未安装，需另测；测试用临时 profile，测后清理。
+- Gecko：安装 Firefox 162.0.2-1 后通过 `zc-run --class gecko` 验证窗口 836×1080、页面与 WebGL 正常渲染，maps 含 desktop ICD / kopper EGL；测试用临时 profile，测后清理。Zen Browser 未安装。
+- Magpie 仓库无包（AUR 有 `magpie-bin`，本机未装、未测）；`archlinuxcn/electron42-bin` 可装但本机未安装独立 Electron 应用测试。
+- 额外 GPU 演示（`es2gears_wayland`、`eglgears_wayland`、`egltri_wayland`、`peglgears`、glmark2 其它变体）与 20–30 分钟 soak 尚未执行。
