@@ -2,7 +2,7 @@ diff --git a/client/wsi.c b/client/wsi.c
 index 9b897d7..cb751c0 100644
 --- a/client/wsi.c
 +++ b/client/wsi.c
-@@ -64,6 +64,10 @@ VKAPI_ATTR VkResult VKAPI_CALL vkb_ep_vkCreateWaylandSurfaceKHR(VkInstance insta
+@@ -64,7 +64,10 @@ VKAPI_ATTR VkResult VKAPI_CALL vkb_ep_vkCreateWaylandSurfaceKHR(VkInstance insta
      if (r == VK_SUCCESS) {
          s->wl_display = pCreateInfo->display;
          s->wl_surface = pCreateInfo->surface;
