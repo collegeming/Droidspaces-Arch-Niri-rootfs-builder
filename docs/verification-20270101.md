@@ -43,5 +43,7 @@
 - Chrome（Chromium）、WebKit MiniBrowser、GTK4 gcr-viewer、XWayland glxgears 均通过窗口映射与真实渲染；zc-run/zc-launch 路由正确（桌面环境下使用 desktop ICD；裸 shell 回退 droidformat ICD）。
 - Magpie 未安装；`fix-magpie-user-desktop --ensure` 在无 canonical 目录时静默成功（无操作），如需 Magpie 应安装本体或让脚本告警/非零。
 - Gecko：安装 Firefox 162.0.2-1 后通过 `zc-run --class gecko` 验证窗口 836×1080、页面与 WebGL 正常渲染，maps 含 desktop ICD / kopper EGL；测试用临时 profile，测后清理。Zen Browser 未安装。
+- Gecko DMA-BUF：`apply-preferences.sh` 为 `/etc/firefox/policies`、`/opt/zen-browser-bin/distribution`、`/opt/zen/distribution`、`/usr/lib/firefox/distribution`、`/opt/firefox/distribution` 写入 `gfx.webrender.all=true`、`gfx.webrender.software=false`、`widget.dmabuf.force-enabled=true`。补齐后实测 compositor↔Zen 6 个共享 dmabuf inode、↔Firefox 3 个；此前 Zen 0 个是缺 policies.json。
+- MaliBridge GPU 内存预算：compositor 曾达到 2038 MiB 时触发 `budget.pid_mb=2048` 上限，zink `heap=0` 分配失败导致黑屏；host.env 已提高为 total 6144 / pid 3072 / floor 2048 MiB 并验证生效，旧值备份保留。该改动是提高余量，不替代后续对内存增长/泄漏的长期定位。
 - Magpie 仓库无包（AUR 有 `magpie-bin`，本机未装、未测）；`archlinuxcn/electron42-bin` 可装但本机未安装独立 Electron 应用测试。
 - 额外 GPU 演示（`es2gears_wayland`、`eglgears_wayland`、`egltri_wayland`、`peglgears`、glmark2 其它变体）与 20–30 分钟 soak 尚未执行。
