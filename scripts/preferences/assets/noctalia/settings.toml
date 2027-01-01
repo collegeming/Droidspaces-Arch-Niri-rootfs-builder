@@ -1,4 +1,3 @@
-# 路径中的 /home/colle 由 apply-preferences.sh 在安装时替换为实际用户家目录。
 config_version = 20
 
 [bar.default]
@@ -20,11 +19,10 @@ end = [
 start = [ "control-center", "clock", "launcher", "network_tx", "network_rx" ]
 
 [location]
-# 不写死城市：会话启动时 /usr/local/bin/noctalia-location-sync 按公网 IP 的
-# 城市写入 address/latitude/longitude。
 auto_locate = false
-address = ""
-
+address = "Fuzhou"
+latitude = 26.0614
+longitude = 119.3061
 [lockscreen_widgets]
 enabled = false
 schema_version = 2
@@ -38,11 +36,11 @@ widget_order = [ "lockscreen-login-box@anland-0", "lockscreen-login-box@WL-1", "
     [lockscreen_widgets.widget."lockscreen-login-box@ANLAND-1"]
     box_height = 196.0
     box_width = 810.0
-    cx = 1704.0
-    cy = 2090.0
+    cx = 852.0
+    cy = 1045.0
     output = "ANLAND-1"
-    placement_height = 2272.0
-    placement_width = 3408.0
+    placement_height = 1136.0
+    placement_width = 1704.0
     rotation = 0.0
     type = "login_box"
 
@@ -67,8 +65,8 @@ widget_order = [ "lockscreen-login-box@anland-0", "lockscreen-login-box@WL-1", "
     [lockscreen_widgets.widget."lockscreen-login-box@WL-1"]
     box_height = 196.0
     box_width = 808.0
-    cx = 852.00006103515625
-    cy = 951.39996337890625
+    cx = 852.0000610351562
+    cy = 951.3999633789062
     output = "WL-1"
     placement_height = 1136.0
     placement_width = 1704.0
@@ -122,11 +120,11 @@ widget_order = [ "lockscreen-login-box@anland-0", "lockscreen-login-box@WL-1", "
         show_unlock_hint = true
         show_weather = true
 
-[plugins]
-enabled = [ "collegeming/mali-gpu", "noctalia/umbriel-companion" ]
-
 [plugin_settings."collegeming/mali-gpu"]
 budget_placement = "attached"
+
+[plugins]
+enabled = [ "collegeming/mali-gpu", "tordex/processes", "noctalia/umbriel-companion" ]
 
 [shell.panel]
 clipboard_placement = "attached"
@@ -141,33 +139,31 @@ wallpaper_placement = "attached"
 [theme]
 builtin = "Catppuccin"
 community_palette = "Oxocarbon"
-# 启动时由 noctalia-wallpaper-mode hook 按壁纸平均亮度自动切换 dark/light；
-# 默认先置 dark，避免深色壁纸启动瞬间闪成浅色。
 mode = "dark"
 source = "wallpaper"
 sync_color_scheme = true
 wallpaper_scheme = "m3-content"
 
 [wallpaper.default]
-path = "/home/colle/图片/Wallpapers/fuji_evening.webp"
+path = "/home/colle/图片/Wallpapers/tiderift_shore.webp"
 
 [wallpaper.last]
-path = "/home/colle/图片/Wallpapers/fuji_evening.webp"
-
-[wallpaper.monitors.WL-1]
-path = "/home/colle/图片/Wallpapers/fuji_evening.webp"
+path = "/home/colle/图片/Wallpapers/tiderift_shore.webp"
 
 [wallpaper.monitors.ANLAND-1]
+path = "/home/colle/图片/Wallpapers/tiderift_shore.webp"
+
+[wallpaper.monitors.WL-1]
 path = "/home/colle/图片/Wallpapers/fuji_evening.webp"
 
 [wallpaper.monitors.anland-0]
 path = "/home/colle/图片/Wallpapers/fuji_evening.webp"
 
-[widget.clock]
-format = "{:%H:%M:%S}"
-
 [widget.bar]
 type = "noctalia/umbriel-companion:bar"
+
+[widget.clock]
+format = "{:%H:%M:%S}"
 
 [widget.media]
 hide_when_no_media = true

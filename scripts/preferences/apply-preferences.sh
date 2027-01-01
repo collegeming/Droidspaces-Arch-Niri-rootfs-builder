@@ -1923,6 +1923,36 @@ step_noctalia() {
         fi
     fi
 
+    # tordex/processes 社区插件（用户 live 偏好，离线固化完整 materialized 与缩略图缓存）。
+    noct_processes_src=$ASSETS_DIR/noctalia/plugins/community/processes
+    noct_processes_dst=$USER_HOME/.local/state/noctalia/plugins/materialized/community/processes
+    if is_dir "$noct_processes_src"; then
+        if [ "$DRY_RUN" = true ]; then
+            log "dry-run: would install Noctalia plugin to $noct_processes_dst"
+        elif mkdir -p "$ROOT$USER_HOME/.local/state/noctalia/plugins/materialized/community" && \
+            rm -rf "$ROOT$noct_processes_dst" && \
+            cp -a "$noct_processes_src" "$ROOT$noct_processes_dst"; then
+            chown -R "$USER_UID:$USER_GID" "$ROOT$noct_processes_dst" 2>/dev/null || true
+            log "installed Noctalia plugin: $noct_processes_dst"
+        else
+            warn "无法安装 Noctalia processes 插件：$noct_processes_src"
+        fi
+    fi
+    noct_processes_cache_src=$ASSETS_DIR/noctalia/plugin-cache/community/processes
+    noct_processes_cache_dst=$USER_HOME/.local/state/noctalia/plugin-cache/community/processes
+    if is_dir "$noct_processes_cache_src"; then
+        if [ "$DRY_RUN" = true ]; then
+            log "dry-run: would install Noctalia plugin cache to $noct_processes_cache_dst"
+        elif mkdir -p "$ROOT$USER_HOME/.local/state/noctalia/plugin-cache/community" && \
+            rm -rf "$ROOT$noct_processes_cache_dst" && \
+            cp -a "$noct_processes_cache_src" "$ROOT$noct_processes_cache_dst"; then
+            chown -R "$USER_UID:$USER_GID" "$ROOT$noct_processes_cache_dst" 2>/dev/null || true
+            log "installed Noctalia plugin cache: $noct_processes_cache_dst"
+        else
+            warn "无法安装 Noctalia processes 插件缓存：$noct_processes_cache_src"
+        fi
+    fi
+
     # noctalia-dt 的环境配置由 Mali stack 安装时生成，默认指向
     # mesa/candidate（无 kopper 补丁的 26.3）。在只有 card0 的容器里 zink 选不到
     # pdev：Noctalia 自身渲染异常，而且它 spawn 出的应用（从启动器打开 kitty/
