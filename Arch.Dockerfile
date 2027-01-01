@@ -345,6 +345,11 @@ if [ "$cls" = webkit ]; then
     # 与 chromium 同理：niri 注入的 DISPLAY 可能指向挂死的 Xwayland。
     unset DISPLAY
 fi
+if [ "$cls" = sdl ]; then
+    # 桌面会话注入 DISPLAY=:3；SDL2 会优先选 X11，零拷贝退化为 SHM。
+    # SDL 类明确走 Wayland，避免 XWayland 路径失去 dma-buf 共享。
+    export SDL_VIDEODRIVER=wayland
+fi
 exec "$REAL" "$@"
 EOF
 chmod 0755 "$link"
